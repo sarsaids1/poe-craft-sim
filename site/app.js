@@ -386,6 +386,11 @@ function drawPool() {
     return `<div><h3>${p ? '前綴' : '後綴'}<small>${rows.length} 種　總權重 ${Math.round(sum).toLocaleString()}</small></h3>${body || '<p>沒有符合的詞綴。</p>'}</div>`;
   }).join('');
 }
+// 野獸工藝
+function drawBeast() {
+  $('beabox').hidden = E.isJewel(it.b) || it.b.t === 'Flask';
+  $('beast').innerHTML = E.BEAST.map((d, i) => { const why = E.canBeast(it, d); return `<button data-a="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span>${esc(d.z)}<small>後綴　獻祭${d.o.map(o => o[0]).join('、')}</small></span></button>`; }).join('');
+}
 // 工藝台：分前綴、後綴、鎖詞綴；同一種詞綴預設只列最高階。有搜尋字時三類一起找
 let bcat = '1', btop = true;
 const kind = b => b.p + b.e.replace(/[\d.]+/g, '#');
@@ -395,8 +400,7 @@ function drawBench() {
   l = l.filter(([b]) => match(b, w) && (w.length || (META.test(b.e) ? 'm' : String(b.p)) === bcat) && (!btop || top[kind(b)] === b));
   $('btop').ariaPressed = btop;
   l.sort((a, b) => META.test(b[0].e) - META.test(a[0].e) || a[0].y.localeCompare(b[0].y) || b[0].l - a[0].l);
-  const bs = bcat === 'b' || w.length ? E.BEAST.map((d, i) => [d, i]).filter(([d]) => match(d, w)) : [];
-  $('bench').innerHTML = bs.map(([d, i]) => { const why = E.canBeast(it, d); return `<button data-a="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(d.z)}</b><small>後綴　獻祭${d.o.map(o => o[0]).join('、')}</small></span><em></em></button>`; }).join('') + l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}${E.swapOut(it, b) ? '　取代目前的工藝' : ''}</small></span><em>${costHtml(E.craftCost(it, b))}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`.repeat(bs.length ? 0 : 1);
+  $('bench').innerHTML = l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}${E.swapOut(it, b) ? '　取代目前的工藝' : ''}</small></span><em>${costHtml(E.craftCost(it, b))}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`;
   $('uncraft').className = !it.x && it.m.some(x => x.c) ? '' : 'off';
 }
 function drawSide() {
@@ -405,7 +409,7 @@ function drawSide() {
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
-function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); fitCard(); save(); }
+function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawBeast(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); fitCard(); save(); }
 
 // ---------- 事件 ----------
 const on = (id, sel, fn) => $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (b) fn(b); });
@@ -422,7 +426,8 @@ on('fos', 'button', b => {
 const keepScroll = (id, fn) => { const y = $(id).scrollTop, d = document.activeElement?.dataset, s = d && (d.e ? `[data-e="${d.e}"]` : d.f ? `[data-f="${d.f}"]` : ''); fn(); $(id).scrollTop = y; if (s) $(id).querySelector(s)?.focus({ preventScroll: true }); };
 $('esst').onchange = () => { pageOf.ess = 0; drawCraft(); save(); };
 $('essgo').onclick = () => orb('ess'); $('fosgo').onclick = () => orb('fos');
-on('bench', 'button', b => { const y = $('bench').scrollTop; b.dataset.a ? bless(+b.dataset.a) : craft(+b.dataset.c); $('bench').scrollTop = y; });
+on('beast', 'button', b => { bless(+b.dataset.a); $('beast').querySelector(`[data-a="${b.dataset.a}"]`)?.focus({ preventScroll: true }); });
+on('bench', 'button', b => { const y = $('bench').scrollTop; craft(+b.dataset.c); $('bench').scrollTop = y; });
 on('bases', 'button', b => { if (running) return; const y = $('bases').scrollTop; setBase(BASES[+b.dataset.b]); $('bases').scrollTop = y; });
 on('inf', 'button', b => {
   if (running) return;
