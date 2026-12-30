@@ -13,7 +13,9 @@ const Engine = (() => {
   // 目前選的精髓、化石（介面設定），fx 是這次重鑄的權重規則
   const sel = { ess: null, fos: [], don: null };
   let fx = null, tilt = false;
-  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID].map(m => [m.k, m])); memo.clear(); };
+  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID, ...BEAST].map(m => [m.k, m])); memo.clear(); };
+  // 野獸祝福：獸獵工藝直接加的後綴，自然洗不出來；是一般詞綴，不算工藝詞綴。3.30 起配方不再需要黃獸，只算指定的紅獸
+  const BEAST = [['Spider', 'Spider', '毒蛛', '初始之夜菲恩絲'], ['Cat', 'Cat', '傲貓', '初始之地費爾羅'], ['Bird', 'Avian', '飛羽', '初始之天斯卡沃'], ['Crab', 'Crab', '蟹將', '初始之潭奎爾珊']].flatMap(([k, e, z, b]) => [20, 30].map(n => ({ k: `Grants${k}AspectCrafted${n > 20 ? 30 : ''}`, p: 0, l: 20, y: `Grants${k}Aspect`, g: ['GrantedSkill'], a: [], s: ['skill'], z: `賦予等級 ${n} 的${z}祝福`, e: `Grants Level ${n} Aspect of the ${e}`, bst: 1, o: [[b, 1], ...(n > 20 ? [['黑色莫里根', 1]] : [])] })));
   // 還沒揭露的隱匿詞綴：佔 1 個位置，沒有效果
   const HID = [1, 0].map(p => ({ k: p ? 'VeiledPrefix' : 'VeiledSuffix', p, l: 1, y: 'Veiled', g: [p ? 'VeiledPrefix' : 'VeiledSuffix'], a: [], s: [], z: p ? '隱匿前綴' : '隱匿後綴', e: p ? 'Veiled Prefix' : 'Veiled Suffix', hid: 1 }));
   const cap = it => it.r === 0 ? 0 : it.r === 1 ? 1 : isJewel(it.b) ? 2 : 3;
@@ -530,6 +532,15 @@ const Engine = (() => {
   const canCraft = (it, b) => swapOut(it, b) ? '' : it.m.some(x => x.c && x.d === b) ? '已經是這條工藝詞綴' : addCraft(it, b);
   const craftCost = (it, b) => swapOut(it, b) ? [...b.o, ['重鑄石', 1]] : b.o;
   const craft = (it, b) => { const why = canCraft(it, b); if (why) return why; const old = swapOut(it, b), x = { d: b, v: roll(b), c: 1 }; if (old) it.m = it.m.map(y => y === old ? x : y); else it.m.push(x); return ''; };
+  function canBeast(it, d) {
+    if (it.x) return it.x.gone ? '物品已經被摧毀' : '已汙染的物品不能再改';
+    if (isJewel(it.b) || it.b.t === 'Flask') return '珠寶和藥劑不能加野獸祝福';
+    if (!it.r) return '先把物品變成魔法或稀有';
+    if (it.l < d.l) return `物品等級要 ${d.l} 以上`;
+    if (it.m.some(x => x.d.g.some(g => d.g.includes(g)))) return it.m.some(x => x.d.bst) ? '已經有野獸祝福' : '已經有賦予技能的詞綴';
+    return open(it, 0) > 0 ? '' : '後綴滿了';
+  }
+  const beast = (it, d) => { const why = canBeast(it, d); if (!why) it.m.push({ d, v: [], c: 0 }); return why; };
   const clone = it => ({ ...it, m: it.m.slice() });
 
   // 目標：{f 詞綴家族, l 最低需求等級, p}
@@ -556,6 +567,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { BEAST, canBeast, beast, swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

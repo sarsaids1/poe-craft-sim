@@ -222,6 +222,12 @@ function craft(i) {
   const old = E.swapOut(it, b), z = d => d.z.replace(/\n/g, '、');
   mark(); E.craftCost(it, b).forEach(([n, k]) => spend(n, k)); E.craft(it, b); note(`工藝台：${z(b)}${old ? `（取代${z(old.d)}）` : ''}`); say(''); draw();
 }
+function bless(i) {
+  if (running) return;
+  const d = E.BEAST[i], why = E.canBeast(it, d);
+  if (why) return say(`野獸祝福：${why}`);
+  mark(); E.beast(it, d); d.o.forEach(([n, k]) => spend(n, k)); note(`獸獵：${d.z}`); say(''); draw();
+}
 function changed() {
   clampCluster(); it = fresh(); undo = []; $('res').textContent = ''; say('換了底材設定，從空白物品開始');
   const ok = new Set(E.cands(it).list.filter(c => c.w > 0).map(c => E.family(c.m) + '@' + c.m.l));
@@ -307,6 +313,7 @@ const infOf = x => {
 function tierOf(x) {
   if (x.c) return '工藝';
   if (x.d.vl) return '揭露';
+  if (x.d.bst) return '野獸';
   if (x.d.u) return '高尚';
   if (x.d.o) return x.d.o === 1 || x.d.k.startsWith('Delve') ? '化石' : '精髓';
   const f = E.family(x.d), i = E.cands(it).list.filter(c => c.w > 0 && E.family(c.m) === f).map(c => c.m).sort((p, q) => q.l - p.l).indexOf(x.d);
@@ -388,12 +395,13 @@ function drawBench() {
   l = l.filter(([b]) => match(b, w) && (w.length || (META.test(b.e) ? 'm' : String(b.p)) === bcat) && (!btop || top[kind(b)] === b));
   $('btop').ariaPressed = btop;
   l.sort((a, b) => META.test(b[0].e) - META.test(a[0].e) || a[0].y.localeCompare(b[0].y) || b[0].l - a[0].l);
-  $('bench').innerHTML = l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}${E.swapOut(it, b) ? '　取代目前的工藝' : ''}</small></span><em>${costHtml(E.craftCost(it, b))}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`;
+  const bs = bcat === 'b' || w.length ? E.BEAST.map((d, i) => [d, i]).filter(([d]) => match(d, w)) : [];
+  $('bench').innerHTML = bs.map(([d, i]) => { const why = E.canBeast(it, d); return `<button data-a="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(d.z)}</b><small>後綴　獻祭${d.o.map(o => o[0]).join('、')}</small></span><em></em></button>`; }).join('') + l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}${E.swapOut(it, b) ? '　取代目前的工藝' : ''}</small></span><em>${costHtml(E.craftCost(it, b))}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`.repeat(bs.length ? 0 : 1);
   $('uncraft').className = !it.x && it.m.some(x => x.c) ? '' : 'off';
 }
 function drawSide() {
   $('goals').innerHTML = st.goals.map((g, i) => `<li><span>${esc(g.z)}<small>${g.p ? '前綴' : '後綴'}，這階以上</small></span><button data-g="${i}">移除</button></li>`).join('') || '<li style="color:var(--dim)">到下面的詞綴池點開詞綴，勾選想要的階級。</li>';
-  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span data-tip="${esc(n)}">${ico(n, 28)}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
+  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span data-tip="${esc(n)}">${ART.c[n] ? ico(n, 28) : ''}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
@@ -414,7 +422,7 @@ on('fos', 'button', b => {
 const keepScroll = (id, fn) => { const y = $(id).scrollTop, d = document.activeElement?.dataset, s = d && (d.e ? `[data-e="${d.e}"]` : d.f ? `[data-f="${d.f}"]` : ''); fn(); $(id).scrollTop = y; if (s) $(id).querySelector(s)?.focus({ preventScroll: true }); };
 $('esst').onchange = () => { pageOf.ess = 0; drawCraft(); save(); };
 $('essgo').onclick = () => orb('ess'); $('fosgo').onclick = () => orb('fos');
-on('bench', 'button', b => { const y = $('bench').scrollTop; craft(+b.dataset.c); $('bench').scrollTop = y; });
+on('bench', 'button', b => { const y = $('bench').scrollTop; b.dataset.a ? bless(+b.dataset.a) : craft(+b.dataset.c); $('bench').scrollTop = y; });
 on('bases', 'button', b => { if (running) return; const y = $('bases').scrollTop; setBase(BASES[+b.dataset.b]); $('bases').scrollTop = y; });
 on('inf', 'button', b => {
   if (running) return;
@@ -504,7 +512,7 @@ $('copy').onclick = async () => { if (it.x?.t === 'uniq' || it.x?.gone) return s
       return JSON.parse(await new Blob(parts).text());
     };
     [BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP] = await Promise.all(['bases.json', 'mods.json', 'bench.json', 'ess.json', 'fos.json', 'art.json', 'cor.json', 'eld.json', 'enc.json', 'veil.json', 'tip.json'].map(get));
-    byKey = Object.fromEntries([...MODS, ...BENCH, ...VEI, ...E.HID].map(m => [m.k, m]));
+    byKey = Object.fromEntries([...MODS, ...BENCH, ...VEI, ...E.HID, ...E.BEAST].map(m => [m.k, m]));
     corKey = Object.fromEntries(COR.map(m => [m.k, m]));
     E.init(MODS, { cor: COR, eld: ELD, enc: ENC, ess: ESS, veil: VEI });
     $('how').insertAdjacentHTML('beforeend', Object.entries(E.orbs).filter(([k, o]) => (o.h || o.y) && k !== 'h_influence_mod').map(([k, o]) => `<option value="${k}">${o.y ? `選好的${o.n}` : o.n}（稀有物品）</option>`).join(''));

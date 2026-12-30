@@ -67,4 +67,9 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  assert.equal(E.craft(it,sf),'');assert(it.m.filter(x=>x.c).length===1&&E.count(it,1)===2);
  it=A(0,3);assert.equal(E.craft(it,life[0]),'');assert(E.craft(it,sf).includes('多條')||E.craft(it,sf).includes('滿'));assert(it.m.some(x=>x.d===life[0]));
  it=A(1,1);assert.equal(E.craft(it,mm),'');assert.deepEqual(E.craftCost(it,life[0]),life[0].o);assert.equal(E.craft(it,life[0]),'');assert.equal(E.craft(it,lk),'');assert.equal(it.m.filter(x=>x.c).length,3);assert(E.craft(it,sf).includes('3 條'))}
+// 野獸祝福
+{assert.equal(E.BEAST.length,8);const it=mk('Titan Greaves',85,['elder'],2),d=E.BEAST[0];assert.equal(E.beast(it,d),'');assert(it.m[0].d===d&&!it.m[0].c&&E.count(it,0)===1);assert(E.canBeast(it,E.BEAST[3]).includes('已經有野獸'));
+ assert.equal(craft(it,'Suffix Modifiers cannot be changed')||'','');ok(it,'chaos');assert(it.m.some(x=>x.d===d));for(let i=0;i<50;i++)ok(it,'chaos');assert(!it.m.some(x=>x.d.bst));
+ for(let i=0;i<3000;i++){ok(it,'chaos');const n=E.count(it,0);assert.equal(E.beast(it,E.BEAST[i%8]),n>2?'後綴滿了':'');groups(it);assert(E.count(it,0)<=3)}
+ assert(E.beast({b:B.find(b=>b.t==='Jewel'),l:85,inf:[],r:2,m:[]},d).includes('珠寶'));assert(E.beast(mk('Titan Greaves',85),d).includes('先把'))}
 console.log('v6 ok');
