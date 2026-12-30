@@ -6,7 +6,7 @@ const INF = [['shaper', '塑者', 'Shaper'], ['elder', '尊師', 'Elder'], ['cru
 const RAR = ['普通', '魔法', '稀有'], COLOR = ['#d6cfcf', 'var(--magic)', 'var(--rare)'], META = /cannot be changed|3 Crafted|Cannot roll/;
 // 遊戲原圖（圖集）：art.s 圖集大小、art.b 底材位置、art.c 通貨位置，位置是 [x, y, 寬, 高]
 const pic = (sheet, p, w, h) => { if (!p) return ''; const k = Math.min(w / p[2], h / p[3], 1), [W, H] = ART.s[sheet]; return `<i class="art" style="width:${p[2] * k}px;height:${p[3] * k}px;background-image:url(img/${sheet}.webp);background-position:${-p[0] * k}px ${-p[1] * k}px;background-size:${W * k}px ${H * k}px"></i>`; };
-const ico = (z, s) => `<span class="ico" style="width:${s}px;height:${s}px" aria-hidden="true">${pic('currency', ART.c[z], s, s)}</span>`;
+const ico = (z, s) => `<span class="ico" style="width:${s}px;height:${s}px" aria-hidden="true">${ART.c[z] ? pic('currency', ART.c[z], s, s) : pic('beast', ART.m[z], s, s)}</span>`;
 const basePic = (b, w, h) => pic(b.t.replace(/ /g, '-'), ART.b[b.e], w, h);
 const costHtml = l => l.map(([n, k]) => `<span class="cost" data-tip="${esc(n)}">${k.toLocaleString()} ${ico(n, 24)}<span>${esc(n)}</span></span>`).join('');
 let BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP, byKey, corKey, st, it, undo = [], view = 'blank', opened = new Set(), stopFlag = false, running = false;
@@ -30,10 +30,10 @@ const goalOf = m => ({ f: E.family(m), l: m.l, p: m.p, z: m.z });
 
 // ---------- 存檔（只存在這個瀏覽器） ----------
 const pack = () => ({ v: 1, e: st.base.e, ilvl: st.ilvl, inf: st.inf, k: st.k, c: st.c, ...packIt(it), spent: st.spent, goals: st.goals, all: st.all, how: $('how').value, ess: E.sel.ess?.e, et: $('esst').value, fos: E.sel.fos.map(f => f.e), x: packX(it.x), don: E.sel.don && { e: E.sel.don.b.e, l: E.sel.don.l, si: E.sel.don.si, ...packIt(E.sel.don) }, log: st.log.slice(0, 40), odds: { ...E.settings } });
-const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr, x.of]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]) });
+const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr, x.of]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]), im: i.im && i.im.length ? i.im.map(packIt) : undefined });
 const extra = (s, b) => {
   const e = [...ENC, ...E.HEN].find(x => x.k === s.en?.[0]), el = (s.el || []).map(y => { const m = y && ELD.find(x => x.k === y[0]); return m ? { ...E.mkEld(m, y[1]), v: y[2] } : null; });
-  return { s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null };
+  return { s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null, ...(s.im ? { im: s.im.map(y => { const z = extra(y, b); return { inf: y.ii || [], r: y.r, m: unpackM(y.m), gi: z.gi, en: z.en, el: z.el }; }) } : {}) };
 };
 const unpackM = m => (m || []).filter(x => byKey[x[0]]).map(x => ({ d: byKey[x[0]], v: x[1], c: x[2], fr: x[3] || undefined, ...(x[4] ? { of: x[4].filter(k => byKey[k]) } : {}) }));
 const packX = x => x && { ...x, imps: x.imps.map(y => [y.d.k, y.v]) };
@@ -87,7 +87,7 @@ function swapDon() {
   if (why && !bare) return say(why);
   const mine = bare ? null : { ...E.clone(it), si: st.inf };
   st.base = d.b; st.type = d.b.t; st.ilvl = d.l; st.inf = d.si; clampCluster();
-  it = { b: d.b, l: d.l, inf: d.inf, r: d.r, m: d.m, s: d.s, gi: d.gi, el: d.el }; E.sel.don = mine; undo = []; say(mine ? '兩件對調了' : '拿回祭品了'); drawSetup(); draw();
+  it = { b: d.b, l: d.l, inf: d.inf, r: d.r, m: d.m, s: d.s, gi: d.gi, el: d.el, en: d.en, im: d.im }; E.sel.don = mine; undo = []; say(mine ? '兩件對調了' : '拿回祭品了'); drawSetup(); draw();
 }
 function drawDonor() {
   const d = E.sel.don, why = E.canDonate(it), l = d ? E.infMods(d) : [];
@@ -194,6 +194,7 @@ function subTab(s, k) {
   s.parentElement.querySelectorAll('.part').forEach(x => { x.hidden = x.dataset.part !== k; });
   if (s.id === 'hsub') { hcat = k; pageOf.harvest = 0; if (it) drawOrbs(); }
   if (s.id === 'bsub') { bcat = k; pageOf.bench = 0; $('bq').value = ''; if (it) drawBench(); }
+  if (s.id === 'besub') { becat = k; pageOf.beast = 0; if (it) drawBeast(); }
   if (s.id === 'psub') { pcat = +k; pageOf.elist = 0; $('eq').value = ''; if (it) drawEld(); }
   fitAll();
 }
@@ -227,6 +228,18 @@ function bless(i) {
   const d = E.BEAST[i], why = E.canBeast(it, d);
   if (why) return say(`野獸祝福：${why}`);
   mark(); E.beast(it, d); d.o.forEach(([n, k]) => spend(n, k)); note(`獸獵：${d.z}`); say(''); draw();
+}
+function imprint() {
+  if (running) return;
+  const why = E.canImprint(it);
+  if (why) return say(`製造拓印：${why}`);
+  mark(); E.imprint(it); E.IMPRINT.forEach(([n, k]) => spend(n, k)); note('獸獵：製造拓印'); say('拓印做好了，洗壞可以還原'); draw();
+}
+function restore(i) {
+  if (running) return;
+  const why = E.noImp(it);
+  if (why) return say(`還原拓印：${why}`);
+  mark(); E.restore(it, i); note(`用掉拓印，還原成${RAR[it.r]}物品`); say('已還原到拓印時的狀態'); draw();
 }
 function changed() {
   clampCluster(); it = fresh(); undo = []; $('res').textContent = ''; say('換了底材設定，從空白物品開始');
@@ -386,10 +399,24 @@ function drawPool() {
     return `<div><h3>${p ? '前綴' : '後綴'}<small>${rows.length} 種　總權重 ${Math.round(sum).toLocaleString()}</small></h3>${body || '<p>沒有符合的詞綴。</p>'}</div>`;
   }).join('');
 }
-// 野獸工藝
+// 野獸工藝：調整詞綴、拓印、祝福
+let becat = 'c';
 function drawBeast() {
-  $('beabox').hidden = E.isJewel(it.b) || it.b.t === 'Flask';
-  $('beast').innerHTML = E.BEAST.map((d, i) => { const why = E.canBeast(it, d); return `<button data-a="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span>${esc(d.z)}<small>後綴　獻祭${d.o.map(o => o[0]).join('、')}</small></span></button>`; }).join('');
+  if (document.activeElement !== $('blv')) $('blv').value = E.settings.beast;
+  const flask = it.b.t === 'Flask', jewel = E.isJewel(it.b), eats = o => `獻祭${o.map(x => x[0]).join('、')}`;
+  const tabs = { c: !flask, v: Object.keys(it.b.f).length > 0, i: true, b: !flask && !jewel };
+  if (!tabs[becat]) becat = flask ? 'i' : 'c';
+  $('besub').querySelectorAll('button').forEach(b => { b.hidden = !tabs[b.dataset.p]; b.ariaPressed = b.dataset.p === becat; });
+  const row = (at, why, z, sub, o) => `<button ${at} class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span class="bi">${o.map(x => ico(x[0], 40)).join('')}</span><span>${esc(z)}<small>${esc(sub)}</small></span></button>`;
+  $('belv').hidden = becat !== 'c';
+  $('behint').textContent = { c: '前兩種能加的詞綴只看野獸等級，不看物品等級。', v: '和崇高石一樣加 1 條，不保證是勢力詞綴。物品要先有那種勢力。', i: '拓印會記住魔法物品的狀態，洗壞了可以還原，用一次就消失。插槽不會變。', b: '直接加 1 條後綴，不算工藝詞綴，一件只能有 1 條。' }[becat];
+  if (becat === 'c' || becat === 'v') {
+    const n = E.metas(it).length;
+    $('beast').innerHTML = Object.entries(E.orbs).filter(([, o]) => o.be && (becat === 'v' ? o.bi && it.b.f[o.bi] : !o.bi) && !(jewel && o === E.orbs.b_meta)).map(([k, o]) => row(`data-b="${k}"`, o.can(it), o.n, eats(o.o) + (k === 'b_meta' && n && !o.can(it) ? `　現在可能出 ${n} 種` : ''), o.o)).join('');
+  } else if (becat === 'i') {
+    const no = E.noImp(it);
+    $('beast').innerHTML = row('data-i="new"', E.canImprint(it), '製造拓印', eats(E.IMPRINT), E.IMPRINT) + (it.im || []).map((s, i) => row(`data-i="${i}"`, no, `還原拓印 ${i + 1}`, s.m.map(x => E.text(x).replace(/\n/g, '、')).join('／') || '沒有詞綴', [['拓印', 1]])).join('');
+  } else $('beast').innerHTML = E.BEAST.map((d, i) => row(`data-a="${i}"`, E.canBeast(it, d), d.z, '後綴　' + eats(d.o), d.o)).join('');
 }
 // 工藝台：分前綴、後綴、鎖詞綴；同一種詞綴預設只列最高階。有搜尋字時三類一起找
 let bcat = '1', btop = true;
@@ -405,7 +432,7 @@ function drawBench() {
 }
 function drawSide() {
   $('goals').innerHTML = st.goals.map((g, i) => `<li><span>${esc(g.z)}<small>${g.p ? '前綴' : '後綴'}，這階以上</small></span><button data-g="${i}">移除</button></li>`).join('') || '<li style="color:var(--dim)">到下面的詞綴池點開詞綴，勾選想要的階級。</li>';
-  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span data-tip="${esc(n)}">${ART.c[n] ? ico(n, 28) : ''}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
+  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span data-tip="${esc(n)}">${ART.c[n] || ART.m[n] ? ico(n, 28) : ''}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
@@ -426,7 +453,13 @@ on('fos', 'button', b => {
 const keepScroll = (id, fn) => { const y = $(id).scrollTop, d = document.activeElement?.dataset, s = d && (d.e ? `[data-e="${d.e}"]` : d.f ? `[data-f="${d.f}"]` : ''); fn(); $(id).scrollTop = y; if (s) $(id).querySelector(s)?.focus({ preventScroll: true }); };
 $('esst').onchange = () => { pageOf.ess = 0; drawCraft(); save(); };
 $('essgo').onclick = () => orb('ess'); $('fosgo').onclick = () => orb('fos');
-on('beast', 'button', b => { bless(+b.dataset.a); $('beast').querySelector(`[data-a="${b.dataset.a}"]`)?.focus({ preventScroll: true }); });
+on('beast', 'button', b => {
+  const { a, b: k, i } = b.dataset, s = a ? `[data-a="${a}"]` : k ? `[data-b="${k}"]` : '[data-i="new"]';
+  if (a) bless(+a); else if (k) orb(k); else if (i === 'new') imprint(); else restore(+i);
+  $('beast').querySelector(s)?.focus({ preventScroll: true });
+});
+$('blv').value = E.settings.beast;
+$('blv').onchange = () => { E.settings.beast = Math.min(100, Math.max(1, Math.round(+$('blv').value) || 83)); $('blv').value = E.settings.beast; draw(); };
 on('bench', 'button', b => { const y = $('bench').scrollTop; craft(+b.dataset.c); $('bench').scrollTop = y; });
 on('bases', 'button', b => { if (running) return; const y = $('bases').scrollTop; setBase(BASES[+b.dataset.b]); $('bases').scrollTop = y; });
 on('inf', 'button', b => {
@@ -519,7 +552,7 @@ $('copy').onclick = async () => { if (it.x?.t === 'uniq' || it.x?.gone) return s
     [BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP] = await Promise.all(['bases.json', 'mods.json', 'bench.json', 'ess.json', 'fos.json', 'art.json', 'cor.json', 'eld.json', 'enc.json', 'veil.json', 'tip.json'].map(get));
     byKey = Object.fromEntries([...MODS, ...BENCH, ...VEI, ...E.HID, ...E.BEAST].map(m => [m.k, m]));
     corKey = Object.fromEntries(COR.map(m => [m.k, m]));
-    E.init(MODS, { cor: COR, eld: ELD, enc: ENC, ess: ESS, veil: VEI });
+    E.init(MODS, { cor: COR, eld: ELD, enc: ENC, ess: ESS, veil: VEI, bench: BENCH });
     $('how').insertAdjacentHTML('beforeend', Object.entries(E.orbs).filter(([k, o]) => (o.h || o.y) && k !== 'h_influence_mod').map(([k, o]) => `<option value="${k}">${o.y ? `選好的${o.n}` : o.n}（稀有物品）</option>`).join(''));
     $('type').innerHTML = TYPES.map(([k, z]) => `<option value="${k}">${z}</option>`).join('');
     const boot = d => {

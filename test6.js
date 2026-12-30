@@ -1,6 +1,6 @@
 // 第六版規則測試
 const E=require('./site/engine.js'),fs=require('fs'),assert=require('assert');const J=f=>JSON.parse(fs.readFileSync(__dirname+'/site/'+f+'.json','utf8'));
-const B=J('bases'),M=J('mods'),C=J('bench'),ESS=J('ess'),FOS=J('fos'),ELD=J('eld'),ENC=J('enc');E.init(M,{cor:J('cor'),eld:ELD,enc:ENC,ess:ESS,veil:J('veil')});
+const B=J('bases'),M=J('mods'),C=J('bench'),ESS=J('ess'),FOS=J('fos'),ELD=J('eld'),ENC=J('enc');E.init(M,{bench:C,cor:J('cor'),eld:ELD,enc:ENC,ess:ESS,veil:J('veil')});
 const so=b=>b.so?{c:['w'],l:[]}:undefined,mk=(n,l,inf=[],r=0)=>{const b=B.find(x=>x.e===n);return{b,l,inf,r,m:[],s:so(b)}},craft=(it,e)=>E.craft(it,C.find(b=>b.e===e&&b.c.includes(it.b.c))),ok=(it,id)=>assert.equal(E.use(it,id),'',id);
 const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new Set(g).size,g.length)};
 // 隨機亂玩：破裂詞綴永遠不變
@@ -33,7 +33,7 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  E.sel.fos=[f('Tangled')];let ge=0;for(let i=0;i<5000;i++){it=mk('Titan Greaves',85,[],2);ok(it,'fos');if(it.m.some(x=>g.includes(x.d.k)))ge++}console.log('糾結 精髓詞綴',ge/5000);
  it=mk('Granite Flask',85);ok(it,'transmute');while(it.m.length<2)E.use(it,'aug')&&ok(it,'alt');assert(E.use(it,'regal').includes('藥劑'));assert(E.use(it,'vaal').includes('藥劑'));ok(it,'inst');assert(E.text(it.en));ok(it,'enk');const L=mk('Eternal Life Flask',85);assert(E.use(L,'inst').includes('功能'));console.log('藥劑',it.m.map(x=>E.text(x)),E.text(it.en),'功能型詞綴',E.pool({...it,m:[]}).out.length,'生命',E.pool({...L,r:1}).out.length);
  const life=M.find(m=>m.y==='IncreasedLife'&&m.d==='item'),rate=id=>{let n=0;for(let i=0;i<6000;i++){const y=mk('Titan Greaves',85,[],2);y.m=[{d:life,v:E.roll(life),c:0}];ok(y,id);if(y.m.some(x=>x.d.s.includes('life')))n++}return n/6000};console.log('同類重鑄 有生命詞綴 更容易',rate('hl_more').toFixed(3),'混沌石',rate('chaos').toFixed(3),'更不容易',rate('hl_less').toFixed(3));
- const art=J('art');for(const id in E.orbs){E.sel.ess=ESS[0];for(const[n]of E.costOf(id))assert(art.c[n],n)}for(const x of FOS)assert(art.c[x.n],x.n);for(const b of B)assert(art.b[b.e],b.e);for(const b of B.filter(b=>b.t!=='Cluster'))assert(/[\u4e00-\u9fff]/.test(b.n)||b.e==='Artillery Quiver',b.e)}
+ const art=J('art');for(const id in E.orbs){E.sel.ess=ESS[0];for(const[n]of E.costOf(id))assert((E.orbs[id].be?art.m:art.c)[n],n)}for(const[n]of[...E.BEAST.flatMap(d=>d.o),...E.IMPRINT])assert(art.m[n],n);for(const x of FOS)assert(art.c[x.n],x.n);for(const b of B)assert(art.b[b.e],b.e);for(const b of B.filter(b=>b.t!=='Cluster'))assert(/[\u4e00-\u9fff]/.test(b.n)||b.e==='Artillery Quiver',b.e)}
 // 花園完整清單：poedb 上能用在裝備的 57 種
 {const n=Object.entries(E.orbs).filter(([k,o])=>o.h||o.hl||o.w||o.a||o.hi||o.he);console.log('花園選項',n.length);assert.equal(n.length,57);
  for(let i=0;i<4000;i++){const two=i%2,it=mk('Titan Greaves',85,two?['elder','basilisk']:['elder'],i%3);if(it.r===1)ok(it,'alt');if(it.r===2)ok(it,'chaos');const o=it.inf.slice().sort().join(),r=it.r;ok(it,'hi_rand');assert(it.inf.length===(two?2:1)&&new Set(it.inf).size===it.inf.length&&it.inf.slice().sort().join()!==o&&it.r===r);const t=it.inf.map(k=>it.b.f[k]);it.m.filter(x=>x.d.v).forEach(x=>assert(x.d.w.some(([g,w])=>w>0&&t.includes(g))))}
@@ -72,4 +72,23 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  assert.equal(craft(it,'Suffix Modifiers cannot be changed')||'','');ok(it,'chaos');assert(it.m.some(x=>x.d===d));for(let i=0;i<50;i++)ok(it,'chaos');assert(!it.m.some(x=>x.d.bst));
  for(let i=0;i<3000;i++){ok(it,'chaos');const n=E.count(it,0);assert.equal(E.beast(it,E.BEAST[i%8]),n>2?'後綴滿了':'');groups(it);assert(E.count(it,0)<=3)}
  assert(E.beast({b:B.find(b=>b.t==='Jewel'),l:85,inf:[],r:2,m:[]},d).includes('珠寶'));assert(E.beast(mk('Titan Greaves',85),d).includes('先把'))}
+// 對調、強勢詞綴、勢力加詞綴
+{const LX='b_lynx',WF='b_wolf',lock=e=>x=>x.d.e===e;let rm={},hi=0;
+ const base=(p,s,l=85,inf=[])=>{for(;;){const it=mk('Titan Greaves',l,inf,2);ok(it,'chaos');if(E.count(it,1)>=p&&E.count(it,0)>=s){for(const[q,n]of[[1,p],[0,s]])while(E.count(it,q)>n)it.m.splice(it.m.findIndex(x=>x.d.p===q),1);return it}}};
+ for(let i=0;i<4000;i++){const it=base(3,2),o=it.m.slice();ok(it,LX);assert.equal(E.count(it,1),2);assert.equal(E.count(it,0),3);groups(it);const gone=o.findIndex(x=>!it.m.includes(x));rm[gone]=(rm[gone]||0)+1}
+ console.log('山貓 移除分布',rm);
+ {const it=base(2,1);ok(it,WF);assert.equal(E.count(it,1),3);assert.equal(E.count(it,0),0);assert(E.use(it,WF).includes('前綴滿了'))}
+ {const it=base(1,3);assert(E.use(it,LX).includes('後綴滿了'))}
+ for(let i=0;i<300;i++){const it=base(2,1);assert.equal(craft(it,'Prefix Modifiers cannot be changed')||'','');const o=it.m.slice();ok(it,LX);assert(o.every(x=>it.m.includes(x))&&it.m.length===o.length+1)}
+ for(let i=0;i<300;i++){const it=base(3,1);assert.equal(craft(it,'2 Prefix Modifiers cannot be changed')||'','');ok(it,LX);assert.equal(E.count(it,1),2)}
+ {let seen=0;for(let i=0;i<3000;i++){const it=base(2,1,30);ok(it,LX);if(it.m.some(x=>x.d.l>30))seen++}assert(seen>0);E.settings.beast=30;for(let i=0;i<1000;i++){const it=base(2,1,85),o=it.m.slice();ok(it,LX);it.m.filter(x=>!o.includes(x)).forEach(x=>assert(x.d.l<=30))}E.settings.beast=83;console.log('低等物品加到高階',seen)}
+ {const it=base(2,1);it.m.filter(x=>x.d.p).forEach(x=>x.fr=1);assert(E.use(it,LX).includes('沒有可以移除'))}
+ const c={};for(let i=0;i<9000;i++){const it=base(2,2);ok(it,'b_meta');const x=it.m[it.m.length-1];assert(x.c);c[x.d.e]=(c[x.d.e]||0)+1}console.log('強勢詞綴',c);assert.equal(Object.keys(c).length,9);
+ for(let i=0;i<200;i++){const it=base(2,3);ok(it,'b_meta');assert(/Suffix Mod/.test(it.m[it.m.length-1].d.e))}
+ {const it=base(3,3);assert(E.use(it,'b_meta'));const y=base(1,1);assert.equal(craft(y,'Suffix Modifiers cannot be changed')||'','');assert(E.use(y,'b_meta').includes('已經有工藝'));const z=base(1,1);assert.equal(craft(z,'Can have up to 3 Crafted Modifiers')||'','');ok(z,'b_meta');groups(z)}
+ let v=0;for(let i=0;i<4000;i++){const it=base(2,1,85,['elder']);const n=it.m.length;ok(it,'b_elder');assert.equal(it.m.length,n+1);if(E.isInf(it.m[n].d))v++;assert(E.use(it,'b_shaper').includes('塑者'))}console.log('尊師野獸 出勢力詞綴',v/4000);assert(v>0&&v<4000)}
+// 拓印
+{const it=mk('Titan Greaves',85,['elder']);assert(E.imprint(it).includes('魔法'));ok(it,'transmute');assert.equal(E.imprint(it),'');const was=JSON.stringify(it.m);ok(it,'regal');ok(it,'exalt');ok(it,'divine');assert(E.imprint(it).includes('魔法'));ok(it,'kw'in E.orbs?'exalt':'exalt');assert.equal(E.restore(it,0),'');assert.equal(JSON.stringify(it.m),was);assert(it.r===1&&!it.im.length&&it.inf[0]==='elder');assert(E.restore(it,0));
+ E.imprint(it);ok(it,'alt');E.imprint(it);assert.equal(it.im.length,2);ok(it,'scour');E.restore(it,0);assert.equal(JSON.stringify(it.m),was);assert.equal(it.im.length,1);ok(it,'vaal');assert(E.restore(it,0).includes('汙染'));
+ const f=mk('Titan Greaves',85);ok(f,'transmute');E.imprint(f);ok(f,'regal');while(f.m.length<4)ok(f,'exalt');ok(f,'frac');assert(E.restore(f,0).includes('破裂'))}
 console.log('v6 ok');

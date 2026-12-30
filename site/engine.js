@@ -4,16 +4,16 @@ const Engine = (() => {
   const NUM = /[+-]?(?:\(-?[\d.]+-+-?[\d.]+\)|\d+(?:\.\d+)?)/g;
   const RANGE = /\((-?[\d.]+)-(-?[\d.]+)\)/g;
   const family = m => m.f || (m.f = m.p + '|' + m.y + '|' + m.e.replace(NUM, '#'));
-  const settings = { magic2: 50, r4: 8, r5: 3, r6: 1, j3: 65, like: 10, six: 1000, col: 10 };
+  const settings = { magic2: 50, r4: 8, r5: 3, r6: 1, j3: 65, like: 10, six: 1000, col: 10, beast: 83 };
   let rnd = Math.random;
 
   const isJewel = b => b.t === 'Jewel' || b.t === 'Cluster';
   const isInf = m => !!m.v;
-  let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [], VEIL = [];
+  let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [], VEIL = [], METAS = [];
   // 目前選的精髓、化石（介面設定），fx 是這次重鑄的權重規則
   const sel = { ess: null, fos: [], don: null };
   let fx = null, tilt = false;
-  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID, ...BEAST].map(m => [m.k, m])); memo.clear(); };
+  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; METAS = (x.bench || []).filter(m => /cannot be changed|3 Crafted|Cannot roll/.test(m.e)); GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID, ...BEAST].map(m => [m.k, m])); memo.clear(); };
   // 野獸祝福：獸獵工藝直接加的後綴，自然洗不出來；是一般詞綴，不算工藝詞綴。3.30 起配方不再需要黃獸，只算指定的紅獸
   const BEAST = [['Spider', 'Spider', '毒蛛', '初始之夜菲恩絲'], ['Cat', 'Cat', '傲貓', '初始之地費爾羅'], ['Bird', 'Avian', '飛羽', '初始之天斯卡沃'], ['Crab', 'Crab', '蟹將', '初始之潭奎爾珊']].flatMap(([k, e, z, b]) => [20, 30].map(n => ({ k: `Grants${k}AspectCrafted${n > 20 ? 30 : ''}`, p: 0, l: 20, y: `Grants${k}Aspect`, g: ['GrantedSkill'], a: [], s: ['skill'], z: `賦予等級 ${n} 的${z}祝福`, e: `Grants Level ${n} Aspect of the ${e}`, bst: 1, o: [[b, 1], ...(n > 20 ? [['黑色莫里根', 1]] : [])] })));
   // 還沒揭露的隱匿詞綴：佔 1 個位置，沒有效果
@@ -502,6 +502,31 @@ const Engine = (() => {
       go: it => { it.en = { d, v: roll(d) }; } };
   }
   // 藥劑沒有稀有階級；汙染後只剩工藝台的插槽類和腐化祭壇能用
+  // 野獸工藝。兩種對調：先加再移除，加的詞綴看野獸等級、不看物品等級；移除側全鎖時只加不減（poewiki）
+  const swapAt = it => ({ ...it, l: Math.max(1, +settings.beast || 83) });
+  for (const [k, n, b, p] of [['lynx', '增加 1 個後綴，隨機移除 1 個前綴', '費爾羅山貓幻獸', 0], ['wolf', '增加 1 個前綴，隨機移除 1 個後綴', '費爾羅惡狼幻獸', 1]]) {
+    const add1 = m => m.p === p, lose = it => it.m.filter(x => x.d.p !== p && !x.fr);
+    orbs['b_' + k] = { n, be: 1, o: [[b, 1]], can: it => it.r !== 2 ? '只能用在稀有物品' : open(it, p) <= 0 ? (p ? '前綴滿了' : '後綴滿了') : !lose(it).length ? (p ? '沒有可以移除的後綴' : '沒有可以移除的前綴') : pool(swapAt(it), add1).total ? '' : '沒有可以加上的詞綴',
+      go: it => {
+        const keep = protectedMods(it), a = lose(it).filter(x => !keep.has(x));
+        add(swapAt(it), add1);
+        if (a.length) it.m.splice(it.m.indexOf(a[Math.floor(rnd() * a.length)]), 1);
+      } };
+  }
+  // 強勢詞綴：從現在能直接工藝上去的鎖詞綴類隨機 1 條（機率平均是假設），3.30 起包含鎖 1 條、鎖 2 條
+  const metas = it => METAS.filter(b => !addCraft(it, b));
+  orbs.b_meta = { n: '增加 1 個強勢詞綴', be: 1, o: [['野性之毛刺看守獸', 1]], can: it => !METAS.some(b => b.c.includes(it.b.c)) ? '這個部位不能用' : !it.r ? '先把物品變成魔法或稀有' : metas(it).length ? '' : it.m.some(x => x.c) && !metaOf(it).multi ? '已經有工藝詞綴，要先移除' : '沒有可以加上的強勢詞綴',
+    go: it => { const l = metas(it), d = l[Math.floor(rnd() * l.length)]; it.m.push({ d, v: roll(d), c: 1 }); } };
+  // 勢力裝加 1 條：效果和崇高石一樣，不保證是勢力詞綴（Maxroll）
+  for (const [k, z, b] of [['shaper', '塑者', '菲恩絲吞噬獸'], ['elder', '尊師', '斯卡沃噬血毒蛇'], ['crusader', '聖戰軍王', '費爾羅巨獸'], ['eyrie', '救贖者', '菲恩絲女皇'], ['basilisk', '狩獵者', '奎爾珊看守者'], ['adjudicator', '總督軍', '菲恩絲搗亂者']])
+    orbs['b_' + k] = { n: `增加 1 個詞綴至${z}之物`, be: 1, bi: k, o: [[b, 1], ['奎爾珊裂齒獸', 1]], can: it => it.r !== 2 ? '只能用在稀有物品' : !it.inf.includes(k) ? `只能用在有${z}勢力的物品` : space(it) || (pool(it).total ? '' : '沒有可以加上的詞綴'), go: it => add(it) };
+  // 拓印：存下魔法物品的狀態，用一次就消失；插槽不受影響。破裂和汙染的物品不能做也不能還原
+  const IMPRINT = [['奎爾珊鳴蛙', 1]];
+  const noImp = it => it.x ? (it.x.gone ? '物品已經被摧毀' : '已汙染的物品不能用拓印') : it.m.some(x => x.fr) ? '有破裂詞綴的物品不能用拓印' : '';
+  const canImprint = it => noImp(it) || (it.r === 1 ? '' : '只能拓印魔法物品');
+  const snap = i => ({ inf: i.inf.slice(), r: i.r, m: i.m.map(x => ({ ...x })), gi: i.gi, en: i.en, el: i.el });
+  const imprint = it => { const why = canImprint(it); if (!why) it.im = [...(it.im || []), snap(it)]; return why; };
+  const restore = (it, i) => { const why = noImp(it) || (it.im && it.im[i] ? '' : '沒有這個拓印'); if (!why) { Object.assign(it, snap(it.im[i])); it.im = it.im.filter((_, j) => j !== i); } return why; };
   for (const [k, o] of Object.entries(orbs)) {
     const c = o.can;
     o.can = it => it.x && it.x.gone ? '物品已經被摧毀' : it.x && !o.al && o.sk !== 2 ? '已汙染的物品不能再改' : it.b.t === 'Flask' && (k === 'regal' || k === 'alch') ? '藥劑沒有稀有階級' : c(it);
@@ -567,6 +592,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { BEAST, canBeast, beast, swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { metas, IMPRINT, canImprint, noImp, imprint, restore, BEAST, canBeast, beast, swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

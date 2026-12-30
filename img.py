@@ -62,4 +62,12 @@ for t in sorted({b['t'] for b in BASES}):
     bs=[b['e'] for b in BASES if b['t']==t];p=sheet(t.replace(' ','-'),sorted({names[e] for e in bs}),312,82)
     for e in bs:art['b'][e]=p[names[e]]
 p=sheet('currency',sorted(set(cur.values())),78,86);art['c']={z:p[d] for z,d in cur.items()}
+# 野獸和拓印的圖示（poedb 收的遊戲原圖，獨立一張圖集，art.m）
+BEAST={'費爾羅山貓幻獸':'Lynx','費爾羅惡狼幻獸':'Wolf','野性之毛刺看守獸':'RedBeastTier3','奎爾珊鳴蛙':'GemFrog','菲恩絲吞噬獸':'RootSpiderBestiaryBoss','斯卡沃噬血毒蛇':'Snake2','費爾羅巨獸':'SpikerBestiaryBoss','菲恩絲女皇':'InsectSpawner','奎爾珊看守者':'Squid','菲恩絲搗亂者':'SandLeaper','奎爾珊裂齒獸':'Frog','初始之夜菲恩絲':'SpiritBoss_Scorpion','初始之地費爾羅':'SpiritBoss_Tiger','初始之天斯卡沃':'SpiritBoss_Rhex','初始之潭奎爾珊':'SpiritBoss_Crab','黑色莫里根':'GullGoliath'}
+P0='https://cdn.poedb.tw/image/Art/';os.makedirs(S+'/simimg',exist_ok=True)
+for z,u in {**{z:f'2DArt/UIImages/InGame/Bestiary/ItemIcons/{n}.webp' for z,n in BEAST.items()},'拓印':'2DItems/Currency/CurrencyImprint.webp'}.items():
+    f=S+'/simimg/beast_'+u.rsplit('/',1)[1]
+    if not os.path.exists(f):open(f,'wb').write(urllib.request.urlopen(urllib.request.Request(P0+u,headers={'User-Agent':'Mozilla/5.0'}),timeout=30).read());time.sleep(1)
+    files[z]=f
+art['m']=sheet('beast',[*BEAST,'拓印'],84,86)
 json.dump(art,open('site/art.json','w',encoding='utf8'),ensure_ascii=False,separators=(',',':'));print(os.path.getsize('site/art.json'))

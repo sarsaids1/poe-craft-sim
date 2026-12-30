@@ -1,5 +1,5 @@
 const E=require('./site/engine.js'),fs=require('fs'),assert=require('assert');const J=f=>JSON.parse(fs.readFileSync(__dirname+'/site/'+f+'.json','utf8'));
-const B=J('bases'),M=J('mods'),C=J('bench');const COR=J('cor');E.init(M,{cor:COR,eld:J('eld'),enc:J('enc'),ess:J('ess')});const by=Object.fromEntries(M.map(m=>[m.k,m]));
+const B=J('bases'),M=J('mods'),C=J('bench');const COR=J('cor');E.init(M,{bench:C,cor:COR,eld:J('eld'),enc:J('enc'),ess:J('ess')});const by=Object.fromEntries(M.map(m=>[m.k,m]));
 const mk=(n,l,inf=[],r=0,k)=>({b:B.find(x=>x.e===n),l,inf,r,m:[],k});const craft=(it,e)=>E.craft(it,C.find(b=>b.e===e&&b.c.includes(it.b.c)));
 for(const m of M){if(m.n)for(const t in m.n){assert(by[m.n[t]],m.k);assert(E.isInf(m),'inf '+m.k);assert(by[m.n[t]].p===m.p)}if(m.u)assert(E.isInf(m),m.k)}
 let ops={};const ids=Object.keys(E.orbs).filter(i=>!E.orbs[i].y&&!['vaal','awa','altar','frac'].includes(i)&&!E.orbs[i].sk&&!E.orbs[i].el&&!E.orbs[i].fl);
@@ -46,7 +46,7 @@ console.log('random play ok',Object.values(ops).reduce((a,b)=>a+b),'never used:'
  for(let k=0;k<4000;k++){const b=B[k*37%B.length],y={b,l:85,inf:Object.keys(b.f).slice(0,k%3),r:2,m:[],k:b.s&&b.s[0].t};E.sel.fos=FOS.filter((f,i)=>i%5===k%5).slice(0,1+k%4);if(!E.use(y,'fos')){assert(E.count(y,1)<=E.cap(y)&&E.count(y,0)<=E.cap(y));for(const f of E.sel.fos)for(const[t,v]of f.q)if(!v)assert(!y.m.some(x=>x.d.s.includes(t)));assert(E.costOf('fos')[0][0].endsWith('混沌鑄新儀'))}}
  E.sel.fos=[fT('Hollow')];it=mk('Titan Greaves',85,[],2);assert.equal(E.use(it,'fos'),'');assert(it.m[0].d.e==='Has 1 Abyssal Socket');it=mk('Onyx Amulet',85,[],2);assert(E.use(it,'fos').includes('部位'));
  E.sel.fos=[fT('Faceted')];const gp=E.fossilPool(T).out.filter(x=>/Socketed (Strength|Dexterity|Intelligence) Gems/.test(x[0].e));console.log('雕琢化石 寶石詞綴',gp.map(x=>x[0].k+':'+x[1]).join());assert(!E.pool(T).out.some(x=>x[0].o));
- for(const id of Object.keys(E.orbs)){E.sel.ess=ESS[0];for(const[n]of E.costOf(id))assert(art.c[n],'no icon '+n)}for(const b of C)for(const[n]of b.o)assert(art.c[n],n);for(const e of[...ESS,...FOS])assert(art.c[e.n],e.n);for(const b of B)assert(art.b[b.e],b.e);console.log('essence/fossil/icons ok',c)}
+ for(const id of Object.keys(E.orbs)){E.sel.ess=ESS[0];for(const[n]of E.costOf(id))assert((E.orbs[id].be?art.m:art.c)[n],'no icon '+n)}for(const b of C)for(const[n]of b.o)assert(art.c[n],n);for(const e of[...ESS,...FOS])assert(art.c[e.n],e.n);for(const b of B)assert(art.b[b.e],b.e);console.log('essence/fossil/icons ok',c)}
 
 // 喚醒者之玉
 {const inf=(it,k)=>{it.r=2;assert.equal(E.use(it,'ex_'+k),'');return it};let n=0,conf=0,cnt=[0,0,0,0,0,0,0];const KS=['shaper','elder','crusader','eyrie','basilisk','adjudicator'];
