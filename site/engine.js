@@ -408,6 +408,39 @@ const Engine = (() => {
     const t = new Set(it.m.filter(x => !x.c).flatMap(x => x.d.s)), k = Math.max(1, settings.like);
     fx = { add: [], mul: m => m.s.some(x => t.has(x)) ? up ? k : 1 / k : 1 }; free = true; reforge(it); free = false; fx = null;
   } };
+  // 花園：隨機更換勢力並重洗。假設勢力數量不變、一定換成不同組合；鎖住或破裂的勢力詞綴會擋住
+  orbs.hi_rand = { n: '花園：隨機更換勢力', d: '換成其他勢力並重洗詞綴', hi: '隨機更換勢力，並重洗詞綴', o: [[P, 1000]], can: it => {
+    if (!it.inf.length) return '只能用在有勢力的物品';
+    const k = protectedMods(it); return it.m.some(x => k.has(x) && isInf(x.d)) ? '鎖住的那側有勢力詞綴' : '';
+  }, go: it => {
+    const all = Object.keys(it.b.f), n = it.inf.length, old = it.inf.slice().sort().join();
+    let l; do l = shuffled(all).slice(0, n); while (all.length > n && l.slice().sort().join() === old);
+    it.inf = l; if (it.r) { free = true; reforge(it); free = false; }
+  } };
+  // 花園品質附魔：會蓋掉舊附魔
+  const HEN = [], NOQ = { a: ['品質不會增加防禦', 'Quality does not increase Defences'], w: ['品質不會增加物理傷害', 'Quality does not increase Physical Damage'] };
+  const isWeapon = b => !(b.t in ARMOUR_TAG) && !['Shield', 'Amulet', 'Ring', 'Belt', 'Quiver', 'Jewel', 'Cluster', 'Flask'].includes(b.t);
+  for (const [k, s, c, n, per, z, e, u] of [
+    ['life', 'a', W, 3250, 2, '每 2% 品質 +1 最大生命', 'Grants +1 to Maximum Life per 2% Quality', '+# 最大生命'],
+    ['mana', 'a', P, 3250, 2, '每 2% 品質 +1 最大魔力', 'Grants +1 to Maximum Mana per 2% Quality', '+# 最大魔力'],
+    ['str', 'a', W, 3250, 2, '每 2% 品質 +1 力量', 'Grants +1 to Strength per 2% Quality', '+# 力量'],
+    ['dex', 'a', V, 3250, 2, '每 2% 品質 +1 敏捷', 'Grants +1 to Dexterity per 2% Quality', '+# 敏捷'],
+    ['int', 'a', P, 3250, 2, '每 2% 品質 +1 智慧', 'Grants +1 to Intelligence per 2% Quality', '+# 智慧'],
+    ['fire', 'a', W, 3250, 2, '每 2% 品質 +1% 火焰抗性', 'Grants +1% to Fire Resistance per 2% Quality', '+#% 火焰抗性'],
+    ['cold', 'a', V, 3250, 2, '每 2% 品質 +1% 冰冷抗性', 'Grants +1% to Cold Resistance per 2% Quality', '+#% 冰冷抗性'],
+    ['light', 'a', P, 3250, 2, '每 2% 品質 +1% 閃電抗性', 'Grants +1% to Lightning Resistance per 2% Quality', '+#% 閃電抗性'],
+    ['range', 'w', W, 5000, 10, '每 10% 品質 +0.1 米武器距離', '+0.1 metres to Weapon Range per 10% Quality', '+0.# 米武器距離'],
+    ['aoe', 'w', W, 5000, 4, '每 4% 品質增加 1% 範圍效果', 'Grants 1% increased Area of Effect per 4% Quality', '增加 #% 範圍效果'],
+    ['acc', 'w', V, 5000, 2, '每 2% 品質增加 1% 命中', 'Grants 1% increased Accuracy per 2% Quality', '增加 #% 命中'],
+    ['aspd', 'w', V, 5000, 8, '每 8% 品質增加 1% 攻擊速度', '1% increased Attack Speed per 8% Quality', '增加 #% 攻擊速度'],
+    ['crit', 'w', P, 5000, 4, '每 4% 品質增加 1% 暴擊率', '1% increased Critical Strike Chance per 4% Quality', '增加 #% 暴擊率'],
+    ['ele', 'w', P, 5000, 2, '每 2% 品質增加 1% 元素傷害', 'Grants 1% increased Elemental Damage per 2% Quality', '增加 #% 元素傷害'],
+  ]) {
+    const d = { k: 'hen_' + k, z: NOQ[s][0] + '\n' + z, e: NOQ[s][1] + '\n' + e }; HEN.push(d);
+    orbs['he_' + k] = { n: '花園附魔：' + z, he: z, hs: s, q20: u.replace('#', Math.floor(20 / per)), d: NOQ[s][0], o: [[c, n]],
+      can: it => s === 'a' ? it.b.t === 'Body Armour' ? '' : '只能用在胸甲' : !isWeapon(it.b) ? '只能用在武器' : k === 'range' && ['Bow', 'Wand'].includes(it.b.t) ? '只能用在近戰武器' : '',
+      go: it => { it.en = { d, v: roll(d) }; } };
+  }
   // 藥劑沒有稀有階級；汙染後只剩工藝台的插槽類和腐化祭壇能用
   for (const [k, o] of Object.entries(orbs)) {
     const c = o.can;
@@ -461,6 +494,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

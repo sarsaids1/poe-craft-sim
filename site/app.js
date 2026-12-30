@@ -16,7 +16,7 @@ const fresh = () => ({ b: st.base, l: st.ilvl, inf: st.inf, k: st.base.s ? st.ba
 const impLines = en => {
   const b = it.b, base = en ? b.j : b.i, x = it.x, l = [];
   if (b.s) l.push(clusterLines(en));
-  if (it.en) l.push((en ? '{enchant}' : '附魔：') + E.text(it.en, en));
+  if (it.en) l.push(en ? E.text(it.en, 1).split('\n').map(q => '{enchant}' + q).join('\n') : '附魔：' + E.text(it.en));
   if (base && !it.el && (!x || !x.imps.length || x.kb)) l.push(base);
   if (it.el) it.el.forEach((y, s) => y && l.push(en ? E.text(y, 1).split('\n').map(q => (s ? '{eater}' : '{exarch}') + q).join('\n') : `${SIDE[s]}（${E.EN[y.t - 1]}）\n${E.text(y)}`));
   if (x) x.imps.forEach(y => l.push(E.text(y, en)));
@@ -32,7 +32,7 @@ const goalOf = m => ({ f: E.family(m), l: m.l, p: m.p, z: m.z });
 const pack = () => ({ v: 1, e: st.base.e, ilvl: st.ilvl, inf: st.inf, k: st.k, c: st.c, ...packIt(it), spent: st.spent, goals: st.goals, all: st.all, how: $('how').value, ess: E.sel.ess?.e, et: $('esst').value, fos: E.sel.fos.map(f => f.e), x: packX(it.x), don: E.sel.don && { e: E.sel.don.b.e, l: E.sel.don.l, si: E.sel.don.si, ...packIt(E.sel.don) }, log: st.log.slice(0, 40), odds: { ...E.settings } });
 const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]) });
 const extra = (s, b) => {
-  const e = ENC.find(x => x.k === s.en?.[0]), el = (s.el || []).map(y => { const m = y && ELD.find(x => x.k === y[0]); return m ? { ...E.mkEld(m, y[1]), v: y[2] } : null; });
+  const e = [...ENC, ...E.HEN].find(x => x.k === s.en?.[0]), el = (s.el || []).map(y => { const m = y && ELD.find(x => x.k === y[0]); return m ? { ...E.mkEld(m, y[1]), v: y[2] } : null; });
   return { s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null };
 };
 const unpackM = m => (m || []).filter(x => byKey[x[0]]).map(x => ({ d: byKey[x[0]], v: x[1], c: x[2], fr: x[3] || undefined }));
@@ -308,7 +308,10 @@ function drawOrbs() {
   $('orbs').innerHTML = all.filter(([, o]) => !o.x && !o.y && !o.o && !o.sk && !o.el && !o.fl).map(orbBtn).join('');
   $('xbox').hidden = !inf; $('xorbs').innerHTML = inf ? all.filter(([, o]) => o.x).map(orbBtn).join('') : '';
   const hv = (z, f, lab) => { const l = all.filter(([, o]) => f(o)); return `<h3>${z}</h3>` + l.map(([k, o]) => { const why = o.can(it); return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span>${lab(o)}</span><em>${costHtml(o.o)}</em></button>`; }).join(''); };
-  const HV = { h: () => hv('重鑄，保證 1 條', o => o.h, o => o.h) + hv('重鑄，參考目前的詞綴類型', o => o.hl, o => o.hl), r: () => hv('換抗性', o => o.wk === 'r', o => o.w), d: () => hv('換傷害元素', o => o.wk === 'd', o => o.w), a: () => hv('加 1 條，再隨機移除另 1 條', o => o.a, o => o.a) };
+  const HV = { h: () => hv('重鑄，保證 1 條', o => o.h, o => o.h) + hv('重鑄，參考目前的詞綴類型', o => o.hl, o => o.hl) + (Object.keys(st.base.f).length ? hv('更換勢力', o => o.hi, o => o.hi) : ''), r: () => hv('換抗性', o => o.wk === 'r', o => o.w), d: () => hv('換傷害元素', o => o.wk === 'd', o => o.w), a: () => hv('加 1 條，再隨機移除另 1 條', o => o.a, o => o.a) };
+  HV.e = () => { const s = st.base.t === 'Body Armour' ? 'a' : 'w'; return hv(s === 'a' ? '品質不會增加防禦，改成' : '品質不會增加物理傷害，改成', o => o.hs === s, o => `${o.he}<small>品質 20% 時 ${o.q20}</small>`); };
+  const eb = $('hsub').querySelector('[data-p=e]'); eb.hidden = st.base.t !== 'Body Armour' && !E.isWeapon(st.base);
+  if (eb.hidden && hcat === 'e') { hcat = 'h'; $('hsub').querySelectorAll('button').forEach(b => { b.ariaPressed = b.dataset.p === 'h'; }); }
   $('harvest').innerHTML = HV[hcat]();
 }
 // 精髓、化石
