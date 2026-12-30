@@ -297,18 +297,24 @@ function drawBases() {
   const l = BASES.filter(b => q ? (b.n + b.e).toLowerCase().includes(q) : b.t === st.type).sort((a, b) => b.l - a.l).slice(0, 150);
   $('bases').innerHTML = l.map(b => `<button data-b="${BASES.indexOf(b)}" aria-pressed="${b === st.base}" title="${esc(b.e)}"><span class="th">${basePic(b, 40, 40)}</span><span>${esc(b.n)}</span><small>等級 ${b.l}</small></button>`).join('') || '<p style="padding:0 12px">找不到這個底材</p>';
 }
+// 勢力詞綴屬於物品上的哪個勢力；高尚詞綴沒有權重，從升級前的詞綴反查
+const infOf = x => {
+  if (x.c || !E.isInf(x.d)) return '';
+  const k = it.inf.find(i => { const t = it.b.f[i]; return x.d.w.some(([g, w]) => g === t && w > 0) || x.d.u && MODS.some(m => m.n && m.n[t] === x.d.k); });
+  return k ? INF.find(i => i[0] === k)[1] : '';
+};
 function tierOf(x) {
   if (x.c) return '工藝';
   if (x.d.vl) return '揭露';
-  if (x.d.u) return '昇華';
+  if (x.d.u) return '高尚';
   if (x.d.o) return x.d.o === 1 || x.d.k.startsWith('Delve') ? '化石' : '精髓';
   const f = E.family(x.d), i = E.cands(it).list.filter(c => c.w > 0 && E.family(c.m) === f).map(c => c.m).sort((p, q) => q.l - p.l).indexOf(x.d);
   return i < 0 ? '' : 'T' + (i + 1);
 }
 function drawCard() {
   const b = it.b, req = ['力量', '敏捷', '智慧'].map((n, i) => b.q[i] ? `${b.q[i]} ${n}` : '').filter(Boolean);
-  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.text(x))}</b><small>${x.fr ? '破裂 ' : ''}${tierOf(x)}</small></li>`).join('');
-  $('card').style.setProperty('--c', COLOR[it.r]);
+  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.text(x))}</b><small>${x.fr ? '破裂 ' : ''}${infOf(x) ? `<u>${infOf(x)}</u> ` : ''}${tierOf(x)}</small></li>`).join('');
+  $('card').style.setProperty('--c', COLOR[it.r]); $('card').classList.toggle('lab', it.m.some(x => x.fr || infOf(x)));
   $('card').innerHTML = `<div class="name">${esc(b.n)}</div><div class="pic">${basePic(b, 156, 234)}</div>${it.s ? sockHtml(it.s) : ''}<div class="meta">${[RAR[it.r], `物品等級 ${it.l}`, ...it.inf.map(k => INF.find(i => i[0] === k)[1])].join('　')}<br>${b.s ? '' : `底材需求：等級 ${b.l}${req.length ? '、' + req.join('、') : ''}`}</div>${implicit() ? `<div class="imp">${esc(implicit())}</div>` : ''}${it.m.length ? `<ul>${line(1)}${line(0)}</ul>` : it.x ? '' : '<p class="none">沒有詞綴。用蛻變石或點金石開始。</p>'}${it.x ? `<p class="cor">${it.x.gone ? '已摧毀' : it.x.tw ? '已汙染兩次' : '已汙染'}<small>${vaalText()}</small></p>` : ''}`;
 }
 // 裝備卡不用捲軸：放不下時先縮圖片，再縮緊行距，最後才縮字
@@ -353,7 +359,7 @@ function drawCraft() {
 const words = q => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
 const match = (m, w) => { const t = (m.z + ' ' + m.e).toLowerCase(); return w.every(x => t.includes(x)); };
 // 最高階的勢力詞綴，用支配之玉會變成什麼
-const upRow = m => { const n = m.n && Object.keys(st.base.f).map(i => m.n[st.base.f[i]]).find(Boolean), u = n && byKey[n]; return u ? `<div class="tier up"><span></span><span>昇華</span><div>${esc(u.z)}<small>用支配之玉升級才有，不能直接洗出來</small></div><em></em></div>` : ''; };
+const upRow = m => { const n = m.n && Object.keys(st.base.f).map(i => m.n[st.base.f[i]]).find(Boolean), u = n && byKey[n]; return u ? `<div class="tier up"><span></span><span>高尚</span><div>${esc(u.z)}<small>用支配之玉升級才有，不能直接洗出來</small></div><em></em></div>` : ''; };
 function drawPool() {
   const now = view === 'now', fv = view === 'fos', { out, total } = fv ? E.fossilPool(fresh()) : now && it.x ? { out: [], total: 0 } : E.pool(now ? it : { ...fresh(), r: st.base.t === 'Flask' ? 1 : 2 }), w = words($('q').value);
   $('basis').textContent = fv ? (E.sel.fos.length ? `用${E.sel.fos.map(f => f.n).join('＋')}時，同一側裡中的機率。` : '還沒選化石，現在和空白底材一樣。') : !now ? '百分比是在同一側（前綴或後綴）裡中的機率。點開詞綴、勾選階級，就會加進自動洗的目標，更高階也算中。'
