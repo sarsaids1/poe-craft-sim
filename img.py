@@ -18,7 +18,7 @@ for g in L('trade/static_tw.json')['result']:
             ZD.setdefault(e['text'],'Art/'+j[2]['f']+'.dds')
 used=set(re.findall(r"\bn: '([^']+)'",open('site/engine.js',encoding='utf8').read()))|set(re.findall(r"[WVPHZ] = '([^']+)'",open('site/engine.js',encoding='utf8').read()))|set(re.findall(r"\['\w+', '([^']+崇高石)'\]",open('site/engine.js',encoding='utf8').read()))
 used|={c[0] for b in json.load(open('site/bench.json',encoding='utf8')) for c in b['o']}
-used|={z for z in ZD if '化石' in z or '混沌鑄新儀' in z or z.endswith('精髓') or '異能' in z or z in('工匠石','鏈結石','幻色石','滴注石','點燃石','破裂石','衝突寶珠')}
+used|={z for z in ZD if '化石' in z or '混沌鑄新儀' in z or z.endswith('精髓') or '異能' in z or z in('穢生增幅石','穢生富豪石','穢生崇高石') or z in('工匠石','鏈結石','幻色石','滴注石','點燃石','破裂石','衝突寶珠')}
 dds=lambda n:en[n]['visual_identity']['dds_file']
 def get(d):
     f=S+'/simimg/'+re.sub(r'\W+','_',d)+'.png'

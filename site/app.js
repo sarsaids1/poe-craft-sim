@@ -8,8 +8,8 @@ const RAR = ['普通', '魔法', '稀有'], COLOR = ['#d6cfcf', 'var(--magic)', 
 const pic = (sheet, p, w, h) => { if (!p) return ''; const k = Math.min(w / p[2], h / p[3], 1), [W, H] = ART.s[sheet]; return `<i class="art" style="width:${p[2] * k}px;height:${p[3] * k}px;background-image:url(img/${sheet}.webp);background-position:${-p[0] * k}px ${-p[1] * k}px;background-size:${W * k}px ${H * k}px"></i>`; };
 const ico = (z, s) => `<span class="ico" style="width:${s}px;height:${s}px" aria-hidden="true">${pic('currency', ART.c[z], s, s)}</span>`;
 const basePic = (b, w, h) => pic(b.t.replace(/ /g, '-'), ART.b[b.e], w, h);
-const costHtml = l => l.map(([n, k]) => `<span class="cost" title="${esc(n)}">${k.toLocaleString()} ${ico(n, 24)}<span>${esc(n)}</span></span>`).join('');
-let BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, byKey, corKey, st, it, undo = [], view = 'blank', opened = new Set(), stopFlag = false, running = false;
+const costHtml = l => l.map(([n, k]) => `<span class="cost" data-tip="${esc(n)}">${k.toLocaleString()} ${ico(n, 24)}<span>${esc(n)}</span></span>`).join('');
+let BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP, byKey, corKey, st, it, undo = [], view = 'blank', opened = new Set(), stopFlag = false, running = false;
 
 const fresh = () => ({ b: st.base, l: st.ilvl, inf: st.inf, k: st.base.s ? st.base.s[st.k].t : undefined, r: 0, m: [], s: st.base.so ? { c: ['w'], l: [] } : undefined });
 // 固定詞綴：腐化 > 異能 > 底材原本的
@@ -30,12 +30,12 @@ const goalOf = m => ({ f: E.family(m), l: m.l, p: m.p, z: m.z });
 
 // ---------- 存檔（只存在這個瀏覽器） ----------
 const pack = () => ({ v: 1, e: st.base.e, ilvl: st.ilvl, inf: st.inf, k: st.k, c: st.c, ...packIt(it), spent: st.spent, goals: st.goals, all: st.all, how: $('how').value, ess: E.sel.ess?.e, et: $('esst').value, fos: E.sel.fos.map(f => f.e), x: packX(it.x), don: E.sel.don && { e: E.sel.don.b.e, l: E.sel.don.l, si: E.sel.don.si, ...packIt(E.sel.don) }, log: st.log.slice(0, 40), odds: { ...E.settings } });
-const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]) });
+const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr, x.of]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]) });
 const extra = (s, b) => {
   const e = [...ENC, ...E.HEN].find(x => x.k === s.en?.[0]), el = (s.el || []).map(y => { const m = y && ELD.find(x => x.k === y[0]); return m ? { ...E.mkEld(m, y[1]), v: y[2] } : null; });
   return { s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null };
 };
-const unpackM = m => (m || []).filter(x => byKey[x[0]]).map(x => ({ d: byKey[x[0]], v: x[1], c: x[2], fr: x[3] || undefined }));
+const unpackM = m => (m || []).filter(x => byKey[x[0]]).map(x => ({ d: byKey[x[0]], v: x[1], c: x[2], fr: x[3] || undefined, ...(x[4] ? { of: x[4].filter(k => byKey[k]) } : {}) }));
 const packX = x => x && { ...x, imps: x.imps.map(y => [y.d.k, y.v]) };
 const unpackX = x => !x ? undefined : { ...x, imps: (x.imps || (x.k ? [[x.k, x.v]] : [])).filter(y => corKey[y[0]]).map(y => ({ d: corKey[y[0]], v: y[1] })) };
 const save = () => { try { localStorage.setItem('poe-craft-sim', JSON.stringify(pack())); } catch { } };
@@ -70,7 +70,7 @@ function orb(id) {
   const cost = E.costOf(id, it), why = E.use(it, id);
   if (why) { undo.pop(); return say(`${o.n}：${why}`); }
   cost.forEach(([n, k]) => spend(n, k)); note(o.sk ? `${o.sk > 1 ? '工藝台：' : ''}${o.n} → ${it.s.c.length} 個插槽，最長 ${E.longest(it.s.l)} 連線` : it.x ? `${o.n} → ${vaalText()}` : `${o.n} → ${RAR[it.r]}，${it.m.length} 條詞綴`);
-  say(it.x && !o.sk ? vaalText() : reached() ? '目標達成' : ''); draw();
+  say(it.x && !o.sk ? vaalText() : reached() ? '目標達成' : E.hidden(it) && o.ve ? '有 1 條隱匿詞綴，可以揭露了' : ''); draw();
 }
 const vaalText = () => it.x.tw ? { imp: '第二次汙染：加上腐化固定詞綴', sock: '第二次汙染：白色插槽全部變成有色', gone: '物品被摧毀了' }[it.x.t2] : ({ none: '只有汙染，沒有其他變化', imp: '固定詞綴變成腐化詞綴', rare: it.b.t === 'Jewel' || it.b.s ? '重洗成隨機稀有珠寶' : '重洗成隨機稀有裝', sock: '1 個白色插槽變成有色', uniq: '變成瓦爾傳奇珠寶' })[it.x.t];
 // 喚醒者之玉的祭品
@@ -145,6 +145,18 @@ function eldGo() {
   mark(); let n = 0; do { E.use(it, id); n++; } while (it.el[eg.s].m.k !== eg.k && n < 100000);
   spend(E.orbs[id].n, n); note(`${E.orbs[id].n}洗到指定詞綴：${n} 顆`); say(`洗到了，用了 ${n.toLocaleString()} 顆${E.orbs[id].n}`); draw();
 }
+// ---------- 隱匿、穢生 ----------
+function drawVeil() {
+  $('veorbs').innerHTML = Object.entries(E.orbs).filter(([, o]) => o.ve).map(orbBtn).join('');
+  const x = E.hidden(it), no = E.isJewel(it.b) || it.b.t === 'Flask'; $('veil').hidden = no; if (no) return;
+  const side = x ? [x.d.p] : [1, 0];
+  $('vehint').textContent = !x ? '用隱匿混沌石或隱匿崇高石後，在這裡揭露，3 個選項選 1 個。' : x.of ? '選 1 條，選了就固定。' : '先用工藝台做一條同類詞綴，可以擋掉不想要的選項。';
+  $('vego').hidden = !x || !!x.of; $('vego').textContent = x ? `揭露${x.d.z}` : '';
+  $('velist').innerHTML = x && x.of ? x.of.map(k => { const no = E.taken(it, k); return `<button data-k="${k}" class="${no ? 'off' : ''}"><span>${esc(byKey[k].z)}</span><em>${no ? '已有同類' : '選這條'}</em></button>`; }).join('')
+    : side.map(p => `<h3>${p ? '前綴' : '後綴'}<small>出現在 3 個選項中的機率</small></h3>` + E.veilOdds(it, p).map(([m, q]) => `<div class="ro"><span>${esc(m.z)}</span><em>${(100 * q).toFixed(1)}%</em></div>`).join('')).join('');
+}
+function reveal() { if (running) return; mark(); const why = E.reveal(it); if (why) { undo.pop(); return say(why); } pageOf.velist = 0; note('揭露：抽出 3 個選項'); say('選 1 條詞綴'); draw(); }
+function unveil(k) { if (running) return; mark(); const why = E.unveil(it, k); if (why) { undo.pop(); return say(why); } note(`揭露：${byKey[k].z.replace(/\n/g, '、')}`); say(''); draw(); }
 // ---------- 藥劑附魔 ----------
 // 右邊的功能一次只開一頁；換底材後目前這頁不能用，就回到通貨
 const panes = [...document.querySelectorAll('.pane')];
@@ -287,6 +299,7 @@ function drawBases() {
 }
 function tierOf(x) {
   if (x.c) return '工藝';
+  if (x.d.vl) return '揭露';
   if (x.d.u) return '昇華';
   if (x.d.o) return x.d.o === 1 || x.d.k.startsWith('Delve') ? '化石' : '精髓';
   const f = E.family(x.d), i = E.cands(it).list.filter(c => c.w > 0 && E.family(c.m) === f).map(c => c.m).sort((p, q) => q.l - p.l).indexOf(x.d);
@@ -300,12 +313,12 @@ function drawCard() {
 }
 const orbBtn = ([k, o]) => {
   const why = o.can(it), n = st.spent[o.n];
-  return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why || o.d)}">${ico(o.n, 44)}<span>${o.n}<small>${k.startsWith('ex_') ? '加上勢力' : o.d}</small></span>${n ? `<output>已用 ${n.toLocaleString()}</output>` : ''}</button>`;
+  return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" data-tip="${esc(o.n)}" data-why="${esc(why)}">${ico(o.n, 44)}<span>${o.n}<small>${k.startsWith('ex_') ? '加上勢力' : o.d}</small></span>${n ? `<output>已用 ${n.toLocaleString()}</output>` : ''}</button>`;
 };
 let hcat = 'h';
 function drawOrbs() {
   const all = Object.entries(E.orbs), inf = Object.keys(st.base.f).length;
-  $('orbs').innerHTML = all.filter(([, o]) => !o.x && !o.y && !o.o && !o.sk && !o.el && !o.fl).map(orbBtn).join('');
+  $('orbs').innerHTML = all.filter(([, o]) => !o.x && !o.y && !o.o && !o.sk && !o.el && !o.fl && !o.ve).map(orbBtn).join('');
   $('xbox').hidden = !inf; $('xorbs').innerHTML = inf ? all.filter(([, o]) => o.x).map(orbBtn).join('') : '';
   const hv = (z, f, lab) => { const l = all.filter(([, o]) => f(o)); return `<h3>${z}</h3>` + l.map(([k, o]) => { const why = o.can(it); return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span>${lab(o)}</span><em>${costHtml(o.o)}</em></button>`; }).join(''); };
   const HV = { h: () => hv('重鑄，保證 1 條', o => o.h, o => o.h) + hv('重鑄，參考目前的詞綴類型', o => o.hl, o => o.hl) + (Object.keys(st.base.f).length ? hv('更換勢力', o => o.hi, o => o.hi) : ''), r: () => hv('換抗性', o => o.wk === 'r', o => o.w), d: () => hv('換傷害元素', o => o.wk === 'd', o => o.w), a: () => hv('加 1 條，再隨機移除另 1 條', o => o.a, o => o.a) };
@@ -320,11 +333,11 @@ function drawCraft() {
   $('essbox').hidden = !has;
   if (has) {
     const lv = +$('esst').value, l = ESS.map((e, i) => [e, i]).filter(([e]) => e.m[st.base.c] && (lv ? e.r === lv : e.r === 0 || e.r > 7));
-    $('ess').innerHTML = l.map(([e, i]) => { const d = byKey[e.m[st.base.c]]; return `<button data-e="${i}" aria-pressed="${e === s.ess}">${ico(e.n, 36)}<span>${esc(e.n)}<small>${esc(d.z)}（${d.p ? '前綴' : '後綴'}）</small></span></button>`; }).join('');
+    $('ess').innerHTML = l.map(([e, i]) => { const d = byKey[e.m[st.base.c]]; return `<button data-e="${i}" data-tip="${esc(e.n)}" aria-pressed="${e === s.ess}">${ico(e.n, 36)}<span>${esc(e.n)}<small>${esc(d.z)}（${d.p ? '前綴' : '後綴'}）</small></span></button>`; }).join('');
   }
   const y = E.orbs.ess.can(it), f = E.orbs.fos.can(it);
   $('essgo').className = 'go' + (y ? ' off' : ''); $('essgo').title = y; $('essgo').textContent = s.ess ? `使用${s.ess.n}` : '使用精髓';
-  $('fos').innerHTML = FOS.map((e, i) => `<button data-f="${i}" aria-pressed="${s.fos.includes(e)}">${ico(e.n, 36)}<span>${esc(e.n)}<small>${esc(e.d)}</small></span></button>`).join('');
+  $('fos').innerHTML = FOS.map((e, i) => `<button data-f="${i}" data-tip="${esc(e.n)}" aria-pressed="${s.fos.includes(e)}">${ico(e.n, 36)}<span>${esc(e.n)}<small>${esc(e.d)}</small></span></button>`).join('');
   $('fosgo').className = 'go' + (f ? ' off' : ''); $('fosgo').title = f;
   $('foscost').innerHTML = s.fos.length ? costHtml(E.costOf('fos')) : '選 1～4 顆，每顆不同。';
 }
@@ -364,15 +377,15 @@ function drawBench() {
 }
 function drawSide() {
   $('goals').innerHTML = st.goals.map((g, i) => `<li><span>${esc(g.z)}<small>${g.p ? '前綴' : '後綴'}，這階以上</small></span><button data-g="${i}">移除</button></li>`).join('') || '<li style="color:var(--dim)">到下面的詞綴池點開詞綴，勾選想要的階級。</li>';
-  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span>${ico(n, 28)}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
+  $('spent').innerHTML = Object.entries(st.spent).map(([n, k]) => `<span data-tip="${esc(n)}">${ico(n, 28)}${esc(n)} <b>${k.toLocaleString()}</b></span>`).join('') || '還沒用掉任何通貨。';
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
-function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); save(); }
+function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); save(); }
 
 // ---------- 事件 ----------
 const on = (id, sel, fn) => $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (b) fn(b); });
-for (const box of ['orbs', 'xorbs', 'harvest', 'sorbs', 'sbench', 'eorbs', 'florbs']) on(box, 'button', b => { const y = $(box).scrollTop; orb(b.dataset.o); $(box).scrollTop = y; $(box).querySelector(`[data-o=${b.dataset.o}]`)?.focus({ preventScroll: true }); });
+for (const box of ['orbs', 'xorbs', 'harvest', 'sorbs', 'sbench', 'eorbs', 'veorbs', 'florbs']) on(box, 'button', b => { const y = $(box).scrollTop; orb(b.dataset.o); $(box).scrollTop = y; $(box).querySelector(`[data-o=${b.dataset.o}]`)?.focus({ preventScroll: true }); });
 $('skill').onchange = e => { if (running) return drawSetup(); st.k = +e.target.value; changed(); };
 $('nodes').onchange = e => { if (running) return drawSetup(); st.c = +e.target.value; draw(); };
 on('ess', 'button', b => { if (running) return; E.sel.ess = ESS[+b.dataset.e]; keepScroll('ess', drawCraft); save(); });
@@ -427,7 +440,22 @@ panes.forEach(p => p.addEventListener('toggle', () => { if (p.open) { panes.forE
 const go = el => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 $('toLow').onclick = () => go($('low')); $('toTop').onclick = () => go(document.querySelector('.top'));
 $('toAuto').onclick = () => { openPane('autobox'); go(innerWidth < 1080 ? $('autobox') : document.querySelector('.top')); };
-$('vaalgo').onclick = () => orb('vaal');
+$('vaalgo').onclick = () => orb('vaal'); $('vego').onclick = reveal; on('velist', 'button', b => unveil(b.dataset.k));
+// 滑鼠移到通貨上（或用鍵盤移到）顯示遊戲內的官方說明
+{
+  const box = $('tip'); let cur = null;
+  const hide = () => { cur = null; box.hidden = true; };
+  const place = (x, y) => { const w = box.offsetWidth, h = box.offsetHeight; box.style.left = Math.max(8, x + 18 + w > innerWidth - 8 ? x - w - 14 : x + 18) + 'px'; box.style.top = Math.max(8, Math.min(y + 14, innerHeight - h - 8)) + 'px'; };
+  const show = (el, x, y) => {
+    const n = el.dataset.tip, t = TIP && TIP[n]; if (!t) return hide();
+    if (cur !== el) { cur = el; box.innerHTML = `<b>${esc(n)}</b><p class="st">${esc(t[0])}</p>${t[1].map(l => `<p>${esc(l)}</p>`).join('')}${t[2] ? `<p class="us">${esc(t[2])}</p>` : ''}${el.dataset.why ? `<p class="no">現在不能用：${esc(el.dataset.why)}</p>` : ''}`; box.hidden = false; }
+    place(x, y);
+  };
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const el = e.target.closest?.('[data-tip]'); el ? show(el, e.clientX, e.clientY) : hide(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el && el.matches(':focus-visible')) { const r = el.getBoundingClientRect(); show(el, r.right - 18, r.top); } else hide(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  document.addEventListener('pointerleave', hide); addEventListener('scroll', hide, { passive: true, capture: true }); addEventListener('blur', hide);
+}
 $('altar').onclick = () => orb('altar'); $('slink').onclick = linkAll; $('ego').onclick = eldGo;
 on('flbench', 'button', b => enchant(+b.dataset.n));
 $('unench').onclick = () => { if (running) return; if (!it.en) return say('沒有附魔'); mark(); it.en = undefined; spend('重鑄石', 3); note('移除附魔'); say(''); draw(); };
@@ -452,17 +480,17 @@ $('copy').onclick = async () => { if (it.x?.t === 'uniq' || it.x?.gone) return s
 // ---------- 載入 ----------
 (async () => {
   try {
-    const got = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const got = Array(11).fill(0);
     const get = async (f, i) => {
       const r = await fetch(f); if (!r.ok) throw Error(f + ' ' + r.status);
       const rd = r.body.getReader(), parts = [];
       for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[i] += value.length; $('load').textContent = `載入 3.30 詞綴資料中… 已收到 ${(got.reduce((a, b) => a + b) / 1e6).toFixed(1)} MB`; }
       return JSON.parse(await new Blob(parts).text());
     };
-    [BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC] = await Promise.all(['bases.json', 'mods.json', 'bench.json', 'ess.json', 'fos.json', 'art.json', 'cor.json', 'eld.json', 'enc.json'].map(get));
-    byKey = Object.fromEntries([...MODS, ...BENCH].map(m => [m.k, m]));
+    [BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP] = await Promise.all(['bases.json', 'mods.json', 'bench.json', 'ess.json', 'fos.json', 'art.json', 'cor.json', 'eld.json', 'enc.json', 'veil.json', 'tip.json'].map(get));
+    byKey = Object.fromEntries([...MODS, ...BENCH, ...VEI, ...E.HID].map(m => [m.k, m]));
     corKey = Object.fromEntries(COR.map(m => [m.k, m]));
-    E.init(MODS, { cor: COR, eld: ELD, enc: ENC, ess: ESS });
+    E.init(MODS, { cor: COR, eld: ELD, enc: ENC, ess: ESS, veil: VEI });
     $('how').insertAdjacentHTML('beforeend', Object.entries(E.orbs).filter(([k, o]) => (o.h || o.y) && k !== 'h_influence_mod').map(([k, o]) => `<option value="${k}">${o.y ? `選好的${o.n}` : o.n}（稀有物品）</option>`).join(''));
     $('type').innerHTML = TYPES.map(([k, z]) => `<option value="${k}">${z}</option>`).join('');
     const boot = d => {

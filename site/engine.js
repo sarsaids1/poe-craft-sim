@@ -9,11 +9,13 @@ const Engine = (() => {
 
   const isJewel = b => b.t === 'Jewel' || b.t === 'Cluster';
   const isInf = m => !!m.v;
-  let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [];
+  let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [], VEIL = [];
   // 目前選的精髓、化石（介面設定），fx 是這次重鑄的權重規則
   const sel = { ess: null, fos: [], don: null };
-  let fx = null;
-  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries(mods.map(m => [m.k, m])); memo.clear(); };
+  let fx = null, tilt = false;
+  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID].map(m => [m.k, m])); memo.clear(); };
+  // 還沒揭露的隱匿詞綴：佔 1 個位置，沒有效果
+  const HID = [1, 0].map(p => ({ k: p ? 'VeiledPrefix' : 'VeiledSuffix', p, l: 1, y: 'Veiled', g: [p ? 'VeiledPrefix' : 'VeiledSuffix'], a: [], s: [], z: p ? '隱匿前綴' : '隱匿後綴', e: p ? 'Veiled Prefix' : 'Veiled Suffix', hid: 1 }));
   const cap = it => it.r === 0 ? 0 : it.r === 1 ? 1 : isJewel(it.b) ? 2 : 3;
   const count = (it, p) => it.m.reduce((n, x) => n + (x.d.p === p ? 1 : 0), 0);
   const open = (it, p) => cap(it) - count(it, p);
@@ -86,6 +88,17 @@ const Engine = (() => {
       }
       if (fx) w *= fx.mul(m);
       if (w > 0) { out.push([m, w]); total += w; }
+    }
+    return tilt ? topTiers(out) : { out, total };
+  }
+  // 穢生通貨：每種詞綴有 T 階時只留最高的 ⌊4(T-1)/7⌋+1 階，留下的權重乘 T/K（poewiki 的規則）
+  function topTiers(list) {
+    const by = new Map(), out = [];
+    let total = 0;
+    for (const x of list) { const k = x[0].p + x[0].y; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    for (const a of by.values()) {
+      const lv = [...new Set(a.map(x => x[0].l))].sort((x, y) => y - x), K = Math.floor(4 * (lv.length - 1) / 7) + 1, low = lv[K - 1];
+      for (const [m, w] of a) if (m.l >= low) { const v = w * lv.length / K; out.push([m, v]); total += v; }
     }
     return { out, total };
   }
@@ -326,6 +339,51 @@ const Engine = (() => {
   for (const [n, k] of [[2, 5], [3, 20], [4, 75]]) orbs['kc' + n] = { n: `至少 ${n} 個有色插槽`, sk: 2, o: [['幻色石', k]], can: it => noSock(it) || (it.s.c.length < n ? `要先有 ${n} 個插槽` : nonWhite(it) >= n ? `已經有 ${n} 個有色插槽` : ''), go: it => { it.s = colored(it, n); } };
   orbs.kw = { n: '全部變成白色插槽', sk: 2, o: [['重鑄石', 1]], can: it => noSock(it) || (nonWhite(it) ? '' : '已經全部是白色'), go: it => { it.s = { ...it.s, c: it.s.c.map(() => 'w') }; } };
 
+  // 穢生通貨：和原版一樣，但低階詞綴不會出現
+  const high = f => it => { tilt = true; try { return f(it); } finally { tilt = false; } };
+  for (const [k, n, d] of [['aug', '穢生增幅石', '魔法物品加 1 條高階'], ['regal', '穢生富豪石', '魔法 → 稀有，加 1 條高階'], ['exalt', '穢生崇高石', '稀有物品加 1 條高階']]) orbs['f' + k] = { n, d, ve: 1, can: it => orbs[k].can(it) || (k === 'regal' || high(i => pool(i).total)(it) ? '' : '沒有可以加上的詞綴'), go: high(orbs[k].go) };
+
+  // 隱匿：揭露過的詞綴、還沒揭露的、和同款工藝詞綴都算「隱匿類」
+  const veiled = x => x.d.hid || x.d.vl || (x.c && x.d.s.includes('unveiled_mod'));
+  const veilPool = (it, p) => { const tags = new Set(it.b.g), used = new Set(it.m.filter(x => !x.d.hid).flatMap(x => x.d.g)); return VEIL.filter(m => m.p === p && !m.g.some(g => used.has(g))).map(m => [m, firstWeight(m.w, tags) || 0]).filter(x => x[1] > 0); };
+  const noVeil = it => need(2)(it) || (isJewel(it.b) ? '珠寶沒有隱匿詞綴' : '');
+  // 只有一側有空位就放那側，兩側都有就各一半
+  const putVeil = it => { const s = [1, 0].filter(p => open(it, p) > 0); if (s.length) it.m.push({ d: HID[s[Math.floor(rnd() * s.length)] ? 0 : 1], v: [], c: 0 }); };
+  orbs.vcha = { n: '隱匿混沌石', d: '重洗稀有物品，必有 1 條隱匿', ve: 1, can: it => {
+    const no = noVeil(it); if (no) return no;
+    const mt = metaOf(it), kept = x => x.fr || (x.d.p ? mt.P || mt.nP : mt.S || mt.nS);
+    if (it.m.some(x => veiled(x) && kept(x))) return '隱匿類詞綴被鎖住或破裂';
+    const rest = { ...it, m: it.m.filter(kept) };
+    return open(rest, 1) + open(rest, 0) > 0 ? '' : '留下的詞綴已經佔滿';
+  }, go: it => {
+    const keep = protectedMods(it); it.m = it.m.filter(x => keep.has(x)); putVeil(it);
+    const n = rolledCount(it); while (it.m.length < n && add(it));
+  } };
+  orbs.vexa = { n: '隱匿崇高石', d: '隨機移除 1 條，加 1 條隱匿', ve: 1, can: it => noVeil(it) || (it.m.some(veiled) ? '已經有隱匿類詞綴（含同款工藝）' : !it.m.length ? '物品上沒有詞綴' : removable(it) ? '' : '全部詞綴都被鎖住了'), go: it => { orbs.annul.go(it); putVeil(it); } };
+  // 揭露：同一側的池子依權重抽 3 個，同群組只出現 1 個；選項抽出後固定
+  const hidden = it => it.m.find(x => x.d.hid);
+  function reveal(it) {
+    const x = hidden(it); if (!x) return '物品上沒有隱匿詞綴';
+    if (it.x && it.x.gone) return '物品已經被摧毀';
+    if (x.of) return '';
+    let l = veilPool(it, x.d.p); const of = [];
+    if (!l.length) return '沒有可以揭露的詞綴';
+    while (of.length < 3 && l.length) { const m = l[pickW(l.map(y => y[1]))][0]; of.push(m.k); l = l.filter(y => !y[0].g.some(g => m.g.includes(g))); }
+    it.m = it.m.map(y => y === x ? { ...x, of } : y); return '';
+  }
+  const taken = (it, k) => it.m.some(y => !y.d.hid && y.d.g.some(g => BY[k].g.includes(g)));
+  function unveil(it, k) {
+    const x = hidden(it); if (!x || !x.of || !x.of.includes(k)) return '先揭露隱匿詞綴';
+    if (taken(it, k)) return '物品上已經有同一類詞綴';
+    it.m = it.m.map(y => y === x ? { d: BY[k], v: roll(BY[k]), c: 0, fr: x.fr } : y); return '';
+  }
+  // 每條詞綴出現在 3 個選項裡的機率（精確列舉）
+  function veilOdds(it, p) {
+    const l = veilPool(it, p), odds = new Map(l.map(x => [x[0], 0]));
+    const go = (a, q, n) => { const t = a.reduce((s, x) => s + x[1], 0); for (const [m, w] of a) { const r = q * w / t; odds.set(m, odds.get(m) + r); if (n > 1) go(a.filter(y => !y[0].g.some(g => m.g.includes(g))), r, n - 1); } };
+    go(l, 1, 3); return [...odds].sort((a, b) => b[1] - a[1]);
+  }
+
   // 破裂：1 條詞綴永久固定，之後任何通貨都動不了
   const canFrac = it => it.inf.length ? '不能用在有勢力的物品' : it.m.some(x => x.fr) ? '不能用在已破裂的物品' : '';
   const fracture = it => { const l = it.m.filter(x => !x.c), a = l[Math.floor(rnd() * l.length)]; if (a) it.m = it.m.map(x => x === a ? { ...x, fr: 1 } : x); };
@@ -494,6 +552,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

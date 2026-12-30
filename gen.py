@@ -178,7 +178,7 @@ for tag,ks in bytag.items():
         idx[k].setdefault('n',{})[tag]=cand[0];ok+=1
         if 'Elevated' in mods[cand[0]]['name']:elev.add(cand[0])
 idx['AdditionalPierceInfluence1'].setdefault('n',{})['boots_basilisk']='AdditionalPierceInfluence2__'
-for k in elev:
+for k in sorted(elev):
     m=mods[k];out.append(dict(k=k,p=int(m['generation_type']=='prefix'),d='item',l=m['required_level'],y=m['type'],g=m['groups'],w=[],x=[],a=m['adds_tags'],s=m['implicit_tags'],z=tr(m['text']),e=clean(m['text']),u=1))
 print('dominance rows',sum(map(len,up.values())),'mapped',ok,'elevated',len(elev),'ambiguous',amb,'unmapped',len(no))
 for x in no[:12]:print('   ',x)
@@ -291,11 +291,17 @@ for x in bench:
     if not i or not set(x['item_classes'])&cls:continue
     m=mods[i];cost=[[CUR[c.split('/')[-1]],n] for c,n in x['cost'].items()];assert all(c[0] for c in cost),x
     bo.append(dict(k=i,p=int(m['generation_type']=='prefix'),l=m['required_level'],y=m['type'],g=m['groups'],a=m['adds_tags'],s=m['implicit_tags'],z=tr(m['text']),e=clean(m['text']),c=[c for c in x['item_classes'] if c in cls],o=cost))
+# --- unveiled mods: generic pool only, the orbs never give a Syndicate member's veil
+vei=[]
+for k,m in mods.items():
+    if m['domain']!='unveiled' or m['name'] not in('Chosen','of the Order') or not any(w['weight']>0 and w['tag'] in BT for w in m['spawn_weights']):continue
+    vei.append(dict(k=k,p=int(m['generation_type']=='prefix'),l=m['required_level'],y=m['type'],g=m['groups'],w=[[w['tag'],w['weight']] for w in m['spawn_weights']],a=m['adds_tags'],s=m['implicit_tags'],z=tr(m['text']),e=clean(m['text']),vl=1))
+print('unveiled',len(vei),'untranslated',[m['e'] for m in vei if any(not re.search('[\u4e00-\u9fff]',l) for l in m['z'].split('\n'))])
 print('bases',len(bases),'mods',len(out),'bench',len(bo));print('tr',src);print('unmatched',len(miss))
 for l,n in miss.most_common(70):print('  ',n,l)
 print('untranslated bases',untr);print('not on TW trade',len(notrade),notrade[:20])
 print(Counter(b['t'] for b in bases))
-for f,d in(('bases',bases),('mods',out),('bench',bo),('ess',ess),('fos',fos),('cor',cor),('eld',eld),('enc',enc)):
+for f,d in(('bases',bases),('mods',out),('bench',bo),('ess',ess),('fos',fos),('cor',cor),('eld',eld),('enc',enc),('veil',vei)):
     s='[\n'+',\n'.join(json.dumps(x,ensure_ascii=False,separators=(',',':')) for x in d)+'\n]';open(f'site/{f}.json','w',encoding='utf8').write(s);print(f,len(s.encode()))
 # --- cross-check weights with PoB 2.69.1
 t=''.join(open(PB+f,encoding='utf8').read() for f in('ModExplicit.lua','ModJewel.lua','ModJewelAbyss.lua','ModJewelCluster.lua','ModCorrupted.lua','ModFlask.lua'))

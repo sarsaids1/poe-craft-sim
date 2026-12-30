@@ -1,6 +1,6 @@
 // 第六版規則測試
 const E=require('./site/engine.js'),fs=require('fs'),assert=require('assert');const J=f=>JSON.parse(fs.readFileSync(__dirname+'/site/'+f+'.json','utf8'));
-const B=J('bases'),M=J('mods'),C=J('bench'),ESS=J('ess'),FOS=J('fos'),ELD=J('eld'),ENC=J('enc');E.init(M,{cor:J('cor'),eld:ELD,enc:ENC,ess:ESS});
+const B=J('bases'),M=J('mods'),C=J('bench'),ESS=J('ess'),FOS=J('fos'),ELD=J('eld'),ENC=J('enc');E.init(M,{cor:J('cor'),eld:ELD,enc:ENC,ess:ESS,veil:J('veil')});
 const so=b=>b.so?{c:['w'],l:[]}:undefined,mk=(n,l,inf=[],r=0)=>{const b=B.find(x=>x.e===n);return{b,l,inf,r,m:[],s:so(b)}},craft=(it,e)=>E.craft(it,C.find(b=>b.e===e&&b.c.includes(it.b.c))),ok=(it,id)=>assert.equal(E.use(it,id),'',id);
 const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new Set(g).size,g.length)};
 // 隨機亂玩：破裂詞綴永遠不變
@@ -41,4 +41,23 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  const l=mk('Titan Greaves',85,['elder'],2);l.m=[{d:M.find(m=>m.v&&!m.p&&m.w.some(([g,w])=>w>0&&g===l.b.f.elder)),v:[],c:0}];l.m[0].v=E.roll(l.m[0].d);assert.equal(craft(l,'Suffix Modifiers cannot be changed')||'','');assert(E.use(l,'hi_rand').includes('鎖住'));
  const c=mk('Astral Plate',85);ok(c,'he_life');assert(E.text(c.en).includes('最大生命')&&E.text(c.en,1).split('\n').length===2);ok(c,'he_fire');assert(E.text(c.en).includes('火焰'));assert(E.use(c,'he_aoe').includes('武器'));c.x={t:'none',imps:[]};assert(E.use(c,'he_life'));
  const bow=B.find(b=>b.t==='Bow'),sw=B.find(b=>b.t==='Two Handed Sword');assert(E.use({b:bow,l:85,inf:[],r:0,m:[]},'he_range').includes('近戰'));ok({b:sw,l:85,inf:[],r:0,m:[]},'he_range');ok({b:bow,l:85,inf:[],r:0,m:[]},'he_crit')}
+// 隱匿、穢生
+{const {deepEqual}=assert,N=60000;let it=mk('Titan Greaves',85,[],2),pre=0,cn={};assert(E.use(mk('Titan Greaves',85,[],1),'vcha'));
+ for(let i=0;i<N;i++){ok(it,'vcha');const h=it.m.filter(x=>x.d.hid);assert.equal(h.length,1);pre+=h[0].d.p;cn[it.m.length]=(cn[it.m.length]||0)+1}console.log('隱匿混沌 前綴',pre/N,'條數',cn);assert(Math.abs(pre/N-.5)<.01);
+ assert(E.use(it,'vexa').includes('隱匿'));
+ // 揭露：抽樣和精確機率一致
+ while(!E.hidden(it).d.p)ok(it,'vcha');it.m=it.m.filter(x=>x.d.hid);const od=new Map(E.veilOdds(it,1).map(([m,q])=>[m.k,q])),c={};let ms=0;assert(Math.abs([...od.values()].reduce((a,b)=>a+b)-3)<1e-9);
+ for(let i=0;i<N;i++){const y=E.clone(it);assert.equal(E.reveal(y),'');const of=E.hidden(y).of;assert.equal(of.length,3);of.forEach(k=>c[k]=(c[k]||0)+1);const V=J.v=J.v||J('veil');if(of.some(k=>/Movement Speed/.test(V.find(m=>m.k===k).e)))ms++}
+ for(const[k,q]of od)assert(Math.abs(c[k]/N-q)<.012,k);console.log('跑速出現',ms/N,'(研究筆記 0.942)');assert(Math.abs(ms/N-.942)<.006);
+ const y=E.clone(it);E.reveal(y);const of=E.hidden(y).of;assert.equal(E.reveal(y),'');deepEqual(E.hidden(y).of,of);assert(E.unveil(y,'x'));assert.equal(E.unveil(y,of[1]),'');assert(!E.hidden(y)&&y.m[0].d.k===of[1]&&!/\(-?\d[\d.]*-/.test(E.text(y.m[0])));assert(E.use(y,'vexa').includes('隱匿'));ok(y,'vcha');
+ // 鎖住的隱匿詞綴擋隱匿混沌石；沒有隱匿類時鎖側不動
+ const z=mk('Titan Greaves',85,[],2);do ok(z,'chaos');while(E.count(z,0)<3||E.count(z,1)>2);assert.equal(craft(z,'Suffix Modifiers cannot be changed')||'','');const sf=z.m.filter(x=>!x.d.p).map(x=>x.d.k).join();ok(z,'vcha');assert.equal(z.m.filter(x=>!x.d.p).map(x=>x.d.k).join(),sf);assert.equal(E.hidden(z).d.p,1);
+ const q=mk('Titan Greaves',85,[],2);do ok(q,'vcha');while(E.hidden(q).d.p||E.count(q,1)>2);assert.equal(craft(q,'Suffix Modifiers cannot be changed')||'','');assert(E.use(q,'vcha').includes('鎖住'));
+ for(let i=0;i<5000;i++){const w=mk('Titan Greaves',85,[],2);ok(w,'chaos');const n=w.m.length;ok(w,'vexa');assert(w.m.length===n&&E.hidden(w));groups(w)}
+ const jw=B.find(b=>b.t==='Jewel');assert(E.use({b:jw,l:85,inf:[],r:2,m:[]},'vcha').includes('珠寶'));
+ // 穢生：留下的階級數
+ const K=[1,1,2,2,3,3,4,5,5,6,6,7,7];K.forEach((k,i)=>{const a=Array.from({length:i+1},(_,j)=>[{p:1,y:'t',l:j+1},100]);const r=E.topTiers(a);assert.equal(r.out.length,k);assert(Math.abs(r.total-100*(i+1))<1e-6);assert(r.out.every(x=>x[0].l>i+1-k))});
+ const T=ms=>{const o={};for(const[m]of ms){(o[m.p+m.y]=o[m.p+m.y]||[]).push(m.l)}return o},bare=mk('Titan Greaves',85,[],2),all=T(E.pool(bare).out);
+ for(let i=0;i<40000;i++){const w=mk('Titan Greaves',85,[],i%3===0?1:2);if(i%3===0){if(i%2)ok(w,'fregal');else{ok(w,'faug')}}else ok(w,'fexalt');const d=w.m[w.m.length-1].d,l=[...new Set(all[d.p+d.y])].sort((a,b)=>b-a);assert(l.indexOf(d.l)<Math.floor(4*(l.length-1)/7)+1,d.k)}
+ const full=mk('Titan Greaves',85,[],2);while(!E.use(full,'fexalt'));assert.equal(full.m.length,6)}
 console.log('v6 ok');
