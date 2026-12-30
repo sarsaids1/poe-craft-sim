@@ -515,17 +515,21 @@ const Engine = (() => {
     if (id === 'aug' || id === 'exalt') { if (!pool(it).total) return '沒有可以加上的詞綴'; }
     orbs[id].go(it); return '';
   }
-  function canCraft(it, b) {
+  function addCraft(it, b) {
     if (it.x) return it.x.gone ? '物品已經被摧毀' : '已汙染的物品不能再改';
     if (!it.r) return '先把物品變成魔法或稀有';
     if (!b.c.includes(it.b.c)) return '這個部位不能用';
     const mt = metaOf(it), n = it.m.filter(x => x.c).length;
-    if (n >= (mt.multi ? 3 : 1)) return mt.multi ? '工藝詞綴已經 3 條' : '已經有工藝詞綴，要先移除';
+    if (n >= (mt.multi ? 3 : 1)) return mt.multi ? '工藝詞綴已經 3 條' : '已經有多條工藝詞綴，要先移除';
     if (open(it, b.p) <= 0) return b.p ? '前綴滿了' : '後綴滿了';
     if (it.m.some(x => x.d.g.some(g => b.g.includes(g)))) return '物品上已經有同一類詞綴';
     return '';
   }
-  const craft = (it, b) => { const why = canCraft(it, b); if (!why) it.m.push({ d: b, v: roll(b), c: 1 }); return why; };
+  // 不能直接加、而且身上只有 1 條工藝詞綴時，新的直接取代舊的（多付 1 顆重鑄石，poewiki）
+  const swapOut = (it, b) => { const c = it.m.filter(x => x.c); return c.length === 1 && !c[0].fr && c[0].d !== b && addCraft(it, b) && !addCraft({ ...it, m: it.m.filter(x => x !== c[0]) }, b) ? c[0] : null; };
+  const canCraft = (it, b) => swapOut(it, b) ? '' : it.m.some(x => x.c && x.d === b) ? '已經是這條工藝詞綴' : addCraft(it, b);
+  const craftCost = (it, b) => swapOut(it, b) ? [...b.o, ['重鑄石', 1]] : b.o;
+  const craft = (it, b) => { const why = canCraft(it, b); if (why) return why; const old = swapOut(it, b), x = { d: b, v: roll(b), c: 1 }; if (old) it.m = it.m.map(y => y === old ? x : y); else it.m.push(x); return ''; };
   const clone = it => ({ ...it, m: it.m.slice() });
 
   // 目標：{f 詞綴家族, l 最低需求等級, p}
@@ -552,6 +556,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

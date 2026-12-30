@@ -60,4 +60,11 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  const T=ms=>{const o={};for(const[m]of ms){(o[m.p+m.y]=o[m.p+m.y]||[]).push(m.l)}return o},bare=mk('Titan Greaves',85,[],2),all=T(E.pool(bare).out);
  for(let i=0;i<40000;i++){const w=mk('Titan Greaves',85,[],i%3===0?1:2);if(i%3===0){if(i%2)ok(w,'fregal');else{ok(w,'faug')}}else ok(w,'fexalt');const d=w.m[w.m.length-1].d,l=[...new Set(all[d.p+d.y])].sort((a,b)=>b-a);assert(l.indexOf(d.l)<Math.floor(4*(l.length-1)/7)+1,d.k)}
  const full=mk('Titan Greaves',85,[],2);while(!E.use(full,'fexalt'));assert.equal(full.m.length,6)}
+// 工藝台直接取代
+{const cs=C.filter(c=>c.c.includes('Boots')),pf=cs.filter(c=>c.p),life=pf.filter(c=>c.y==='IncreasedLife'),sf=cs.find(c=>!c.p&&c.s.includes('resistance')),lk=cs.find(c=>c.e==='Suffix Modifiers cannot be changed'),mm=cs.find(c=>/up to 3 Crafted/.test(c.e));
+ const n=B.find(b=>b.e==='Titan Greaves'),A=(p,k)=>{const it=mk('Titan Greaves',85,[],2);const u=M.filter(m=>m.d==='item'&&!m.v&&!m.o&&!m.u&&m.p===p&&E.cands(it).list.some(c=>c.m===m&&c.w>0)&&m.y!=='IncreasedLife'&&!m.s.includes('resistance'));const g=new Set();for(const m of u)if(it.m.length<k&&!m.g.some(x=>g.has(x))){m.g.forEach(x=>g.add(x));it.m.push({d:m,v:E.roll(m),c:0})}return it};
+ let it=A(1,2);assert.equal(E.craft(it,life[0]),'');assert.equal(it.m.length,3);assert.deepEqual(E.craftCost(it,lk),[...lk.o,['重鑄石',1]]);assert.equal(E.craft(it,lk),'');assert(it.m.length===3&&it.m.filter(x=>x.c).length===1&&it.m[2].d===lk);assert.equal(E.craft(it,life[0]),'');assert.equal(E.craft(it,life[1]),'');assert(it.m[2].d===life[1]);assert(E.craft(it,life[1]).includes('已經是'));
+ assert.equal(E.craft(it,sf),'');assert(it.m.filter(x=>x.c).length===1&&E.count(it,1)===2);
+ it=A(0,3);assert.equal(E.craft(it,life[0]),'');assert(E.craft(it,sf).includes('多條')||E.craft(it,sf).includes('滿'));assert(it.m.some(x=>x.d===life[0]));
+ it=A(1,1);assert.equal(E.craft(it,mm),'');assert.deepEqual(E.craftCost(it,life[0]),life[0].o);assert.equal(E.craft(it,life[0]),'');assert.equal(E.craft(it,lk),'');assert.equal(it.m.filter(x=>x.c).length,3);assert(E.craft(it,sf).includes('3 條'))}
 console.log('v6 ok');

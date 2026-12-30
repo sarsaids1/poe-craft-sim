@@ -115,6 +115,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await click('#mAny'); await set('how', 'chaos', 'change'); await click('#many'); for (let i = 0; i < 100 && await ev('!document.getElementById("stop").hidden'); i++) await wait(200); console.log('goals', await T('pickn'), await T('res')); await noBar('goals', SZ); await click('#autobox>summary'); if (!await ev('document.getElementById("autobox").open')) await click('#autobox>summary'); await shot('ag.png', 1366, 768); await click('#fresh');
   await set('type', 'Cluster', 'change');
   await noBar('cluster', SZ); await set('type', 'Ring', 'change'); await noBar('ring', SZ); await set('type', 'Body Armour', 'change'); await noBar('armour', SZ); await set('type', 'Bow', 'change'); await noBar('bow', SZ);
+  // 工藝台直接取代
+  await set('type', 'Boots', 'change'); await click('#fresh'); await click('[data-o=alch]'); for (let i = 0; i < 300 && cnt(await T('card')) !== '2,2'; i++) await click('[data-o=chaos]');
+  await click('#bsub [data-p="1"]'); await click('#bench button:not(.off)'); console.log('craft1:', await T('card')); await cmd('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false }); await wait(150); await shot('sw.png', 1366, 768);
+  await click('#bsub [data-p="m"]'); await ev(`[...document.querySelectorAll('#bench button')].find(b=>b.querySelector('b').textContent==='後綴無法被變更').click()`); console.log('craft2:', await T('card'), '|', await T('spent'), '|', await T('log'));
   // 裝備卡：詞綴最多、行數最多時也不能有捲軸或被切掉
   { const BS = JSON.parse(fs.readFileSync(path.join(site, 'bases.json'))), MS = JSON.parse(fs.readFileSync(path.join(site, 'mods.json'))), EL = JSON.parse(fs.readFileSync(path.join(site, 'eld.json'))), CR = JSON.parse(fs.readFileSync(path.join(site, 'cor.json')));
     const nm = m => [m.k, [...m.e.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)/g)].map(r => r[2]), 0], len = m => m.z.split('\n').length * 100 + m.z.length;

@@ -219,7 +219,8 @@ function craft(i) {
   if (running) return;
   const b = BENCH[i], why = E.canCraft(it, b);
   if (why) return say(`工藝台：${why}`);
-  mark(); E.craft(it, b); b.o.forEach(([n, k]) => spend(n, k)); note(`工藝台：${b.z.replace(/\n/g, '、')}`); say(''); draw();
+  const old = E.swapOut(it, b), z = d => d.z.replace(/\n/g, '、');
+  mark(); E.craftCost(it, b).forEach(([n, k]) => spend(n, k)); E.craft(it, b); note(`工藝台：${z(b)}${old ? `（取代${z(old.d)}）` : ''}`); say(''); draw();
 }
 function changed() {
   clampCluster(); it = fresh(); undo = []; $('res').textContent = ''; say('換了底材設定，從空白物品開始');
@@ -387,7 +388,7 @@ function drawBench() {
   l = l.filter(([b]) => match(b, w) && (w.length || (META.test(b.e) ? 'm' : String(b.p)) === bcat) && (!btop || top[kind(b)] === b));
   $('btop').ariaPressed = btop;
   l.sort((a, b) => META.test(b[0].e) - META.test(a[0].e) || a[0].y.localeCompare(b[0].y) || b[0].l - a[0].l);
-  $('bench').innerHTML = l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}</small></span><em>${costHtml(b.o)}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`;
+  $('bench').innerHTML = l.map(([b, i]) => { const why = E.canCraft(it, b); return `<button data-c="${i}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span><b>${esc(b.z)}</b><small>${b.p ? '前綴' : '後綴'}　等級 ${b.l}${E.swapOut(it, b) ? '　取代目前的工藝' : ''}</small></span><em>${costHtml(E.craftCost(it, b))}</em></button>`; }).join('') || `<p>${E.isJewel(st.base) ? '珠寶不能用工藝台加詞綴。' : '沒有符合的工藝。'}</p>`;
   $('uncraft').className = !it.x && it.m.some(x => x.c) ? '' : 'off';
 }
 function drawSide() {
