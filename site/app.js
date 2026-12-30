@@ -294,8 +294,7 @@ function tierOf(x) {
 }
 function drawCard() {
   const b = it.b, req = ['力量', '敏捷', '智慧'].map((n, i) => b.q[i] ? `${b.q[i]} ${n}` : '').filter(Boolean);
-  const isGoal = x => !x.c && st.goals.some(g => g.f === E.family(x.d) && x.d.l >= g.l);
-  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${isGoal(x) ? ' hit' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.text(x))}</b><small>${x.fr ? '破裂 ' : ''}${tierOf(x)}</small></li>`).join('');
+  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.text(x))}</b><small>${x.fr ? '破裂 ' : ''}${tierOf(x)}</small></li>`).join('');
   $('card').style.setProperty('--c', COLOR[it.r]);
   $('card').innerHTML = `<div class="name">${esc(b.n)}</div><div class="pic">${basePic(b, 156, 234)}</div>${it.s ? sockHtml(it.s) : ''}<div class="meta">${[RAR[it.r], `物品等級 ${it.l}`, ...it.inf.map(k => INF.find(i => i[0] === k)[1])].join('　')}<br>${b.s ? '' : `底材需求：等級 ${b.l}${req.length ? '、' + req.join('、') : ''}`}</div>${implicit() ? `<div class="imp">${esc(implicit())}</div>` : ''}${it.m.length ? `<ul>${line(1)}${line(0)}</ul>` : it.x ? '' : '<p class="none">沒有詞綴。用蛻變石或點金石開始。</p>'}${it.x ? `<p class="cor">${it.x.gone ? '已摧毀' : it.x.tw ? '已汙染兩次' : '已汙染'}<small>${vaalText()}</small></p>` : ''}`;
 }
