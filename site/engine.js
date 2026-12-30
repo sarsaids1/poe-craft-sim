@@ -1,0 +1,466 @@
+// 做裝規則引擎：不碰畫面，可以單獨測試。
+// 詞綴欄位：k id, p 1=前綴 0=後綴, l 需求等級, y 種類, g 詞綴群組, w 出現權重, x 權重倍率, a 會加上的標籤, s 詞綴標籤, z 中文, e 英文
+const Engine = (() => {
+  const NUM = /[+-]?(?:\(-?[\d.]+-+-?[\d.]+\)|\d+(?:\.\d+)?)/g;
+  const RANGE = /\((-?[\d.]+)-(-?[\d.]+)\)/g;
+  const family = m => m.f || (m.f = m.p + '|' + m.y + '|' + m.e.replace(NUM, '#'));
+  const settings = { magic2: 50, r4: 8, r5: 3, r6: 1, j3: 65, like: 10, six: 1000, col: 10 };
+  let rnd = Math.random;
+
+  const isJewel = b => b.t === 'Jewel' || b.t === 'Cluster';
+  const isInf = m => !!m.v;
+  let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [];
+  // 目前選的精髓、化石（介面設定），fx 是這次重鑄的權重規則
+  const sel = { ess: null, fos: [], don: null };
+  let fx = null;
+  const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries(mods.map(m => [m.k, m])); memo.clear(); };
+  const cap = it => it.r === 0 ? 0 : it.r === 1 ? 1 : isJewel(it.b) ? 2 : 3;
+  const count = (it, p) => it.m.reduce((n, x) => n + (x.d.p === p ? 1 : 0), 0);
+  const open = (it, p) => cap(it) - count(it, p);
+
+  function firstWeight(list, tags) { for (const [t, v] of list) if (tags.has(t)) return v; return null; }
+
+  // 這個底材、物品等級、勢力所有可能出現的詞綴
+  const dynamic = new Set(), memo = new Map();
+  // 物品：b 底材, l 物品等級, inf 勢力, k 星團小天賦的標籤, r 稀有度, m 詞綴
+  function cands(it) {
+    const key = [it.b.e, it.l, it.inf.join(), it.k || ''].join('|');
+    let c = memo.get(key);
+    if (!c) { if (memo.size > 60) memo.clear(); memo.set(key, c = candidates(MODS, it.b, it.l, it.inf, it.k)); }
+    return c;
+  }
+  function candidates(mods, base, ilvl, inf, skill) {
+    if (!dynamic.size) for (const m of mods) for (const t of m.a) dynamic.add(t);
+    const tags = new Set(base.g);
+    if (skill) tags.add(skill);
+    for (const i of inf) if (base.f[i]) tags.add(base.f[i]);
+    const list = [];
+    for (const m of mods) {
+      if (m.d !== base.d || m.l > ilvl || m.u) continue;
+      const dyn = m.w.some(([t]) => dynamic.has(t) && !tags.has(t)) || m.x.some(([t]) => dynamic.has(t) && !tags.has(t));
+      const w = (firstWeight(m.w, tags) || 0) * (m.x.length ? (firstWeight(m.x, tags) ?? 100) / 100 : 1);
+      if (w > 0 || (dyn && m.w.some(([t, v]) => v > 0 && dynamic.has(t)))) list.push({ m, w, dyn });
+    }
+    return { list, tags };
+  }
+
+  let free = false;   // 花園重鑄不理會「不能骰出攻擊／法術詞綴」
+  const metaOf = (it, off) => {
+    const o = { off, P: false, S: false, nP: 0, nS: 0, noA: false, noC: false, multi: false };
+    for (const x of it.m) {
+      if (!x.c) continue;
+      const e = x.d.e;
+      if (e === 'Prefix Modifiers cannot be changed') o.P = true;
+      else if (e === 'Suffix Modifiers cannot be changed') o.S = true;
+      else if (/^\d Prefix Modifiers? cannot be changed$/.test(e)) o.nP = +e[0];
+      else if (/^\d Suffix Modifiers? cannot be changed$/.test(e)) o.nS = +e[0];
+      else if (e === 'Cannot roll Attack Modifiers') o.noA = true;
+      else if (e === 'Cannot roll Caster Modifiers') o.noC = true;
+      else if (e === 'Can have up to 3 Crafted Modifiers') o.multi = true;
+    }
+    return o;
+  };
+
+  // 目前狀態下，下一條詞綴的候選與權重
+  function pool(it, only) {
+    const base = cands(it), cand = fx && fx.add.length ? { tags: base.tags, list: base.list.concat(candidates(FMODS, it.b, it.l, it.inf, it.k).list.filter(c => fx.add.includes(c.m.k))) } : base, notes = it.m.filter(x => x.d.a.includes('has_affliction_notable'));
+    // 星團大天賦上限：大型 3（後綴最多 1）、中型 2、小型 1
+    const noNote = it.b.mx && notes.length >= it.b.mx, noSufNote = noNote || notes.some(x => !x.d.p);
+    const used = new Set(), extra = new Set();
+    for (const x of it.m) { x.d.g.forEach(g => used.add(g)); x.d.a.forEach(t => extra.add(t)); }
+    const mt = metaOf(it, free), oP = open(it, 1) > 0, oS = open(it, 0) > 0;
+    let tags = null, total = 0;
+    const out = [];
+    for (const c of cand.list) {
+      const m = c.m;
+      if (m.p ? !oP : !oS) continue;
+      if (used.size && m.g.some(g => used.has(g))) continue;
+      if (only && !only(m)) continue;
+      if (it.b.mx && m.a.includes('has_affliction_notable') && (m.p ? noNote : noSufNote)) continue;
+      if (mt.noA && !mt.off && m.s.includes('attack')) continue;
+      if (mt.noC && !mt.off && m.s.includes('caster')) continue;
+      let w = c.w;
+      if (c.dyn && extra.size) {
+        tags = tags || new Set([...cand.tags, ...extra]);
+        w = (firstWeight(m.w, tags) || 0) * (m.x.length ? (firstWeight(m.x, tags) ?? 100) / 100 : 1);
+      }
+      if (fx) w *= fx.mul(m);
+      if (w > 0) { out.push([m, w]); total += w; }
+    }
+    return { out, total };
+  }
+
+  function roll(d) {
+    const v = [];
+    for (const [, a, b] of d.e.matchAll(RANGE)) {
+      const dp = Math.max((a.split('.')[1] || '').length, (b.split('.')[1] || '').length), k = 10 ** dp;
+      const lo = Math.round(Math.min(+a, +b) * k), hi = Math.round(Math.max(+a, +b) * k);
+      v.push(((lo + Math.floor(rnd() * (hi - lo + 1))) / k).toFixed(dp));
+    }
+    return v;
+  }
+  // 幸運：骰兩次取數值大的
+  const lucky = d => { const a = roll(d), b = roll(d); return a.map((x, i) => Math.abs(+b[i]) > Math.abs(+x) ? b[i] : x); };
+  // 中英文的數值順序可能不同，用範圍文字對應
+  function text(x, en) {
+    const rs = [...x.d.e.matchAll(RANGE)].map(r => r[0]), used = [];
+    return (en ? x.d.e : x.d.z).replace(RANGE, r => {
+      const i = rs.findIndex((q, j) => q === r && !used[j]);
+      if (i < 0) return r;
+      used[i] = 1; return x.v[i];
+    }).replace(/\+-/g, '-');
+  }
+
+  function add(it, only) {
+    const { out, total } = pool(it, only);
+    if (!total) return null;
+    let r = rnd() * total;
+    let pick = out[out.length - 1][0];
+    for (const [m, w] of out) if ((r -= w) < 0) { pick = m; break; }
+    const x = { d: pick, v: fx && fx.lucky ? lucky(pick) : roll(pick), c: 0 };
+    it.m.push(x); return x;
+  }
+  function rolledCount(it) {
+    const s = settings;
+    if (it.r === 1) return rnd() * 100 < s.magic2 ? 2 : 1;
+    if (isJewel(it.b)) return rnd() * 100 < s.j3 ? 3 : 4;
+    const r = rnd() * (s.r4 + s.r5 + s.r6);
+    return r < s.r4 ? 4 : r < s.r4 + s.r5 ? 5 : 6;
+  }
+  function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function protectedMods(it) {
+    const mt = metaOf(it), keep = new Set(it.m.filter(x => x.fr));
+    if (!mt.P && !mt.S && !mt.nP && !mt.nS) return keep;
+    for (const [all, n, p] of [[mt.P, mt.nP, 1], [mt.S, mt.nS, 0]]) {
+      const side = it.m.filter(x => x.d.p === p && !x.fr);
+      (all ? side : shuffled(side).slice(0, n)).forEach(x => keep.add(x));
+    }
+    return keep;
+  }
+  function reforge(it, first) {
+    const keep = protectedMods(it);
+    it.m = it.m.filter(x => keep.has(x));
+    const n = rolledCount(it);
+    if (first) add(it, first);
+    while (it.m.length < n && add(it));
+  }
+
+  const R = ['普通', '魔法', '稀有'];
+  const need = (r) => it => it.r === r ? '' : `只能用在${R[r]}物品`;
+  const space = it => open(it, 1) + open(it, 0) > 0 ? '' : '前綴和後綴都滿了';
+  const orbs = {
+    transmute: { n: '蛻變石', d: '普通 → 魔法', can: need(0), go: it => { it.r = 1; reforge(it); } },
+    alt: { n: '改造石', d: '重洗魔法物品', can: need(1), go: it => reforge(it) },
+    aug: { n: '增幅石', d: '魔法物品加 1 條', can: it => need(1)(it) || space(it), go: it => add(it) },
+    regal: { n: '富豪石', d: '魔法 → 稀有，加 1 條', can: need(1), go: it => { it.r = 2; add(it); } },
+    alch: { n: '點金石', d: '普通 → 稀有', can: need(0), go: it => { it.r = 2; reforge(it); } },
+    chaos: { n: '混沌石', d: '重洗稀有物品', can: need(2), go: it => reforge(it) },
+    exalt: { n: '崇高石', d: '稀有物品加 1 條', can: it => need(2)(it) || space(it), go: it => add(it) },
+    annul: { n: '無效石', d: '隨機移除 1 條', can: it => !it.r || !it.m.length ? '物品上沒有詞綴' : removable(it) ? '' : '全部詞綴都被鎖住了',
+      go: it => { const keep = protectedMods(it), a = it.m.filter(x => !keep.has(x)); if (a.length) it.m.splice(it.m.indexOf(a[Math.floor(rnd() * a.length)]), 1); } },
+    scour: { n: '重鑄石', d: '移除全部詞綴', can: it => !it.r ? '普通物品沒有詞綴可以移除' : '',
+      go: it => { const keep = protectedMods(it); it.m = it.m.filter(x => keep.has(x)); if (it.m.every(x => x.fr)) it.r = 0; } },
+    divine: { n: '神聖石', d: '重骰詞綴數值', can: it => it.m.some(x => x.v.length) ? '' : '沒有可以重骰的數值',
+      go: it => { const keep = protectedMods(it); it.m = it.m.map(x => keep.has(x) ? x : { ...x, v: roll(x.d) }); } },
+    dom: { n: '支配之玉', d: '移除 1 條勢力詞綴，升級另 1 條', x: 1, can: it => { if (!ARMOUR.includes(it.b.t)) return '只能用在胸甲、頭部、手套、鞋子'; if (it.r !== 2) return '只能用在稀有物品'; if (it.m.filter(x => isInf(x.d)).length < 2) return '要有 2 條以上勢力詞綴'; return domPairs(it).length ? '' : '勢力詞綴被鎖住了'; },
+      go: it => {
+        const ps = domPairs(it), ups = [...new Set(ps.map(p => p[0]))], a = ups[Math.floor(rnd() * ups.length)], rs = ps.filter(p => p[0] === a), b = rs[Math.floor(rnd() * rs.length)][1];
+        const d = a.d.u ? a.d : BY[nextOf(it, a.d)];
+        it.m = it.m.filter(x => x !== b).map(x => x === a ? { d, v: roll(d), c: 0 } : x);
+      } },
+  };
+  const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots'];
+  const nextOf = (it, d) => { for (const i of it.inf) { const k = d.n && d.n[it.b.f[i]]; if (k) return k; } return null; };
+  // 可能的（升級, 移除）組合；兩條都不能被鎖住
+  function domPairs(it) {
+    const keep = protectedMods(it), a = it.m.filter(x => isInf(x.d) && !keep.has(x)), o = [];
+    for (const x of a) if (x.d.u || nextOf(it, x.d)) for (const y of a) if (y !== x) o.push([x, y]);
+    return o;
+  }
+  // 勢力崇高石：沒有勢力的稀有裝，加上勢力和 1 條該勢力的詞綴
+  for (const [k, n] of [['shaper', '塑界者的崇高石'], ['elder', '尊師的崇高石'], ['crusader', '聖戰士的崇高石'], ['eyrie', '救贖者的崇高石'], ['basilisk', '狩獵者的崇高石'], ['adjudicator', '總督軍的崇高石']]) {
+    const withInf = it => ({ ...it, inf: [k] }), only = it => m => { const w = m.w.find(([t]) => t === it.b.f[k]); return !!w && w[1] > 0; };
+    orbs['ex_' + k] = { n, d: '加上勢力和 1 條該勢力詞綴', x: 1, can: it => !it.b.f[k] ? '這個底材不能有勢力' : it.el ? '有異能固定詞綴的物品不能加勢力' : it.r !== 2 ? '只能用在稀有物品' : it.inf.length ? '只能用在沒有勢力的物品' : space(it) || (pool(withInf(it), only(it)).total ? '' : '沒有可以加的勢力詞綴（檢查物品等級和空位）'),
+      go: it => { it.inf = [k]; add(it, only(it)); } };
+  }
+  // 花園重鑄：保證 1 條指定類型，花費來自 poedb Horticrafting
+  const W = '野性結晶生靈之力', V = '靈現結晶生靈之力', P = '原始結晶生靈之力', H = '晶化仇怨', Z = '神聖結晶生靈之力';
+  for (const [t, z, ...o] of [['minion', '召喚物', [P, 200], [H, 3]], ['life', '生命', [W, 75]], ['defences', '防禦', [P, 75]], ['chaos', '混沌', [V, 100]], ['elemental', '元素', [W, 200], [H, 1]], ['fire', '火焰', [W, 50]], ['cold', '冰冷', [V, 50]], ['lightning', '閃電', [P, 50]], ['physical', '物理', [V, 50]], ['attack', '攻擊', [W, 75]], ['caster', '法術', [P, 75]], ['speed', '速度', [V, 150]], ['critical', '暴擊', [P, 150]], ['attribute', '能力值', [V, 200], [H, 2]], ['mana', '魔力', [P, 200], [H, 2]], ['drop', '掉落', [V, 200], [H, 1]], ['influence_mod', '勢力', [P, 5000], [Z, 1]]]) {
+    const only = m => t === 'influence_mod' ? isInf(m) : m.s.includes(t);
+    orbs['h_' + t] = { n: '花園重鑄：' + z, d: `重洗稀有物品，保證 1 條${z}詞綴`, h: z, o, can: it => {
+      if (it.r !== 2) return '只能用在稀有物品';
+      if (t === 'influence_mod' && !it.inf.length) return '只能用在有勢力的物品';
+      const mt = metaOf(it), rest = { ...it, m: it.m.filter(x => x.fr || (x.d.p ? mt.P : mt.S)) };
+      free = true; const ok = pool(rest, only).total; free = false;
+      return ok ? '' : `這件物品洗不出${z}詞綴`;
+    }, go: it => { free = true; reforge(it, only); free = false; } };
+  }
+  // 加 1 條指定類型，再隨機移除另 1 條；沒有勢力的物品才能用
+  for (const [t, z, c, n] of [['life', '生命', W, 17500], ['defences', '防禦', P, 17500], ['chaos', '混沌', V, 17500], ['fire', '火焰', W, 15000], ['cold', '冰冷', V, 15000], ['lightning', '閃電', P, 15000], ['physical', '物理', V, 15000], ['attack', '攻擊', W, 17500], ['caster', '法術', P, 17500], ['speed', '速度', V, 20000], ['critical', '暴擊', P, 20000]]) {
+    const only = m => m.s.includes(t);
+    orbs['a_' + t] = { n: '花園加減：' + z, a: z, o: [[c, n], [Z, 1]], can: it => it.r !== 2 ? '只能用在稀有物品' : it.inf.length ? '不能用在有勢力的物品' : pool(it, only).total ? '' : `沒有可以加的${z}詞綴（該側要有空位）`,
+      go: it => {
+        const keep = protectedMods(it), old = it.m.filter(x => !keep.has(x));
+        add(it, only);
+        if (old.length) it.m.splice(it.m.indexOf(old[Math.floor(rnd() * old.length)]), 1);
+      } };
+  }
+  // 換元素：對照表來自 poedb Mod Equivalencies（只收啟用的），數值重骰
+  const EL = [['fire', '火焰', W], ['cold', '冰冷', P], ['lightning', '閃電', V]];
+  for (const [kind, zk] of [['r', '抗性'], ['d', '傷害']]) for (const [f, zf, cf] of EL) for (const [to, zt, ct] of EL) {
+    if (f === to) continue;
+    const src = (it, lock) => it.m.filter(x => !x.c && !x.fr && x.d.q && x.d.q.t === kind && x.d.q.f === f && x.d.q.to[to] && !(lock && (x.d.p ? lock.P : lock.S)));
+    const ok = (it, x) => { const d = BY[x.d.q.to[to]]; return !it.m.some(y => y !== x && y.d.g.some(g => d.g.includes(g))); };
+    orbs[`s_${kind}_${f}_${to}`] = { n: `花園換${zk}：${zf} → ${zt}`, w: `${zf} → ${zt}`, wk: kind, o: [[cf, 300], [ct, 300], ...(kind === 'd' ? [[H, 1]] : [])], can: it => {
+      if (it.r !== 2) return '只能用在稀有物品';
+      if (!src(it).length) return it.m.some(x => x.c && x.d.s.includes(f) && (kind === 'r') === x.d.s.includes('resistance')) ? '工藝詞綴不能換' : `沒有可以換的${zf}${zk}`;
+      const a = src(it, metaOf(it));
+      if (!a.length) return `${zf}${zk}被鎖住了`;
+      return a.some(x => ok(it, x)) ? '' : `已經有同類的${zt}${zk}`;
+    }, go: it => {
+      const a = src(it, metaOf(it)).filter(x => ok(it, x)), x = a[Math.floor(rnd() * a.length)], d = BY[x.d.q.to[to]];
+      it.m = it.m.map(y => y === x ? { d, v: roll(d), c: 0 } : y);
+    } };
+  }
+  // 精髓和化石：物品上有鎖詞綴就不能用（poedb Metamods）
+  const locked = it => { const m = metaOf(it); return m.P || m.S || m.nP || m.nS || m.noA || m.noC ? '有鎖詞綴的物品不能用' : ''; };
+  const put = (it, k) => { const d = BY[k]; it.m.push({ d, v: fx && fx.lucky ? lucky(d) : roll(d), c: 0 }); };
+  // 破裂詞綴擋住保證詞綴時不能用
+  const clash = (it, k) => { const d = BY[k], f = it.m.filter(x => x.fr); return f.some(x => x.d.g.some(g => d.g.includes(g))) || f.filter(x => x.d.p === d.p).length > 2 ? '和破裂詞綴衝突' : ''; };
+  const essMod = (it, s = sel.ess) => s && s.m[it.b.c] && BY[s.m[it.b.c]];
+  orbs.ess = { n: '精髓', d: '重鑄，保證 1 條', y: 1, get o() { return [[sel.ess.n, 1]]; }, can: it => {
+    const s = sel.ess;
+    if (!s) return '先選一個精髓';
+    if (!essMod(it)) return '這個精髓對這個部位沒有效果';
+    if (it.r === 1 || (it.r === 2 && s.r > 0 && s.r < 5)) return s.r > 0 && s.r < 5 ? '這階精髓只能用在普通物品' : '只能用在普通或稀有物品';
+    return locked(it) || clash(it, s.m[it.b.c]);
+  }, go: it => {
+    const s = sel.ess; it.r = 2; it.m = it.m.filter(x => x.fr); put(it, s.m[it.b.c]);
+    fx = { add: [], mul: m => s.l && m.l > s.l ? 0 : 1 };
+    const n = rolledCount(it); while (it.m.length < n && add(it)); fx = null;
+  } };
+  // 同一顆化石：先看「沒有／更少」，再看「更多」；多顆的「更多」相加（社群較多人採用，未證實）
+  const TAGS = ['fire', 'cold', 'lightning', 'physical', 'chaos', 'life', 'defences', 'bleed', 'poison', 'elemental', 'caster', 'attack', 'mana', 'speed', 'minion', 'aura', 'curse', 'drop', 'critical', 'attribute', 'gem'];
+  const glyphs = it => GLY.map(e => e.m[it.b.c]).filter(k => k && !clash(it, k));
+  // 糾結化石每次使用才決定：1 類 30 倍、另 1 類不會出現
+  function fossilFx(fs, live) {
+    if (live && fs.some(f => f.h === 'ta')) { const [a, b] = shuffled(TAGS); fs = [...fs, { p: [[a, 30]], q: [[b, 0]] }]; }
+    return { lucky: fs.some(f => f.u), add: fs.flatMap(f => f.a || []), mul: m => {
+      let low = 1, more = 1;
+      for (const f of fs) {
+        for (const [t, v] of f.q) if (m.s.includes(t)) { low *= v; break; }
+        for (const [t, v] of f.p) if (m.s.includes(t)) { more += v - 1; break; }
+        if (f.x && !m.s.length) low = 0;
+        if (f.u) low *= Math.max(0, 1 + (m.l - 40) / 100);
+      }
+      return low * more;
+    } };
+  }
+  const RESO = ['', '原始混沌鑄新儀', '增幅混沌鑄新儀', '強力混沌鑄新儀', '終極混沌鑄新儀'];
+  orbs.fos = { n: '化石', d: '重鑄，改變詞綴權重', y: 1, get o() { return [[RESO[sel.fos.length], 1], ...sel.fos.map(f => [f.n, 1])]; }, can: it => {
+    const fs = sel.fos;
+    if (!fs.length) return '先選 1～4 顆化石';
+    if (it.r !== 2) return '只能用在稀有物品';
+    const bad = fs.find(f => f.t && !f.t.some(t => it.b.g.includes(t)));
+    if (bad) return `${bad.n}不能用在這個部位`;
+    if (it.b.t === 'Flask') return '藥劑不能用化石';
+    const has = h => fs.some(f => f.h === h);
+    return locked(it) || (has('fr') ? canFrac(it) && '破裂化石' + canFrac(it) : '') || (has('gl') && !glyphs(it).length ? '和破裂詞綴衝突' : '') || fs.flatMap(f => f.f || []).map(k => clash(it, k)).find(Boolean) || '';
+  }, go: it => {
+    const has = h => sel.fos.some(f => f.h === h);
+    it.m = it.m.filter(x => x.fr); fx = fossilFx(sel.fos, true); it.gi = has('gi') ? 1 : it.gi;
+    sel.fos.forEach(f => (f.f || []).forEach(k => put(it, k)));
+    if (has('gl') || has('ta') && rnd() < .1) { const g = glyphs(it).filter(k => !it.m.some(x => x.d.g.some(q => BY[k].g.includes(q)))); if (g.length) put(it, g[Math.floor(rnd() * g.length)]); }
+    const n = rolledCount(it); while (it.m.length < n && add(it)); fx = null;
+    if (has('fr')) fracture(it);
+    if (has('cor')) { it.x = { t: 'none', imps: [] }; vaalImp(it, {}); }
+  } };
+  // 喚醒者之玉：sel.don 是會被摧毀的那件，it 是留下來的那件
+  const infMods = it => it.m.filter(x => !x.c && isInf(x.d));
+  orbs.awa = { n: '喚醒者之玉', d: '摧毀祭品，合成雙勢力稀有裝', x: 1, can: it => {
+    const s = sel.don;
+    if (!s) return '先放一件祭品';
+    if (!it.r) return '先把這件變成魔法或稀有';
+    if (s.b.c !== it.b.c) return '兩件要同一種部位';
+    if (it.inf.length !== 1) return '這件要剛好有 1 種勢力';
+    if (it.m.some(x => x.fr) || s.m.some(x => x.fr)) return '有破裂詞綴的物品先不開放';
+    return s.inf[0] === it.inf[0] ? '兩件的勢力要不同' : '';
+  }, go: it => {
+    const any = l => l[Math.floor(rnd() * l.length)], s = sel.don;
+    let keep = [any(infMods(it)), any(infMods(s))].filter(Boolean).map(x => x.d);
+    if (keep.length === 2 && keep[0].g.some(g => keep[1].g.includes(g))) keep = [any(keep)];
+    it.inf = [it.inf[0], s.inf[0]]; it.r = 2; it.m = keep.map(d => ({ d, v: roll(d), c: 0 }));
+    const n = rolledCount(it); while (it.m.length < n && add(it));
+    sel.don = null;
+  } };
+  const canDonate = it => it.x ? '已汙染的物品不能當祭品' : !it.r ? '先把這件變成魔法或稀有' : it.inf.length !== 1 ? '祭品要剛好有 1 種勢力' : '';
+  // 插槽：c 顏色（w 白 r 紅 g 綠 b 藍），l 相鄰兩格有沒有連線。3.29 起預設白色，工匠石新增的也是白色
+  const BYL = [1, 1, 2, 25, 35, 50], SW = [100, 90, 80, 30, 5, 1], LINK = [1, .97, .7, .32, 1 / 150];
+  const maxSock = it => { let n = it.b.so || 0; while (n > 1 && BYL[n - 1] > it.l) n--; return n; };
+  const pickW = l => { let r = rnd() * l.reduce((a, b) => a + b, 0), i = 0; while (i < l.length - 1 && (r -= l[i]) >= 0) i++; return i; };
+  const longest = l => { let m = 1, c = 1; for (const x of l) { c = x ? c + 1 : 1; if (c > m) m = c; } return m; };
+  // 最長連線數：先決定長度，再隨機放位置，其餘空格不能更長
+  function linkOf(n, k) {
+    if (n < 2) return [];
+    const at = Math.floor(rnd() * (n - k + 1));
+    for (let t = 0; t < 50; t++) { const l = Array.from({ length: n - 1 }, (_, i) => i >= at && i < at + k - 1 || rnd() < .5); if (longest(l) === k) return l; }
+    return Array.from({ length: n - 1 }, (_, i) => i >= at && i < at + k - 1);
+  }
+  const rollLinks = n => { const p = k => k > n ? 0 : k === 6 ? 1 / Math.max(1, settings.six) : LINK[k - 1], r = rnd(); let k = n; while (k > 1 && r >= p(k)) k--; return linkOf(n, k); };
+  const hue = it => 'rgb'[pickW(it.b.q.map(q => q + 10))];
+  const rollHue = it => rnd() * 100 < settings.col ? hue(it) : 'w';
+  const grow = (it, n) => Array.from({ length: n }, (_, i) => it.s.c[i] || 'w');
+  const noSock = it => !it.b.so || !it.s ? '這個部位沒有插槽' : '';
+  const colored = (it, n) => { const at = new Set(shuffled(it.s.c.map((_, i) => i)).slice(0, n)); return { ...it.s, c: it.s.c.map((_, i) => at.has(i) ? hue(it) : rollHue(it)) }; };
+  const nonWhite = it => it.s.c.filter(c => c !== 'w').length;
+  Object.assign(orbs, {
+    jew: { n: '工匠石', d: '重骰插槽數', sk: 1, can: it => noSock(it) || (it.s.c.length >= maxSock(it) ? '已經是最多插槽' : ''), go: it => {
+      const n = pickW(SW.slice(0, maxSock(it)).map((w, i) => i + 1 === it.s.c.length ? 0 : w)) + 1; it.s = { c: grow(it, n), l: rollLinks(n) };
+    } },
+    fus: { n: '鏈結石', d: '重骰連線', sk: 1, can: it => noSock(it) || (it.s.c.length < 2 ? '至少要 2 個插槽' : it.s.l.every(Boolean) ? '已經全部連線' : ''), go: it => { it.s = { ...it.s, l: rollLinks(it.s.c.length) }; } },
+    chr: { n: '幻色石', d: '重骰顏色，至少 1 個有色', sk: 1, can: noSock, go: it => { it.s = colored(it, 1); } },
+  });
+  // 工藝台的插槽、連線、顏色；已汙染的物品每顆要多付 1 顆瓦爾寶珠
+  for (const [n, k] of [[2, 1], [3, 3], [4, 10], [5, 70], [6, 350]]) orbs['ks' + n] = { n: `${n} 個插槽`, sk: 2, o: [['工匠石', k]], can: it => noSock(it) || (it.b.so < n ? `這個底材最多 ${it.b.so} 個插槽` : it.s.c.length === n ? `已經是 ${n} 個插槽` : ''), go: it => { it.s = { c: grow(it, n), l: rollLinks(n) }; } };
+  for (const [n, k] of [[2, 1], [3, 3], [4, 5], [5, 150], [6, 1500]]) orbs['kl' + n] = { n: `${n} 連線`, sk: 2, o: [['鏈結石', k]], can: it => noSock(it) || (it.s.c.length < n ? `要先有 ${n} 個插槽` : longest(it.s.l) >= n ? `已經有 ${n} 連線` : ''), go: it => { it.s = { ...it.s, l: linkOf(it.s.c.length, n) }; } };
+  for (const [n, k] of [[2, 5], [3, 20], [4, 75]]) orbs['kc' + n] = { n: `至少 ${n} 個有色插槽`, sk: 2, o: [['幻色石', k]], can: it => noSock(it) || (it.s.c.length < n ? `要先有 ${n} 個插槽` : nonWhite(it) >= n ? `已經有 ${n} 個有色插槽` : ''), go: it => { it.s = colored(it, n); } };
+  orbs.kw = { n: '全部變成白色插槽', sk: 2, o: [['重鑄石', 1]], can: it => noSock(it) || (nonWhite(it) ? '' : '已經全部是白色'), go: it => { it.s = { ...it.s, c: it.s.c.map(() => 'w') }; } };
+
+  // 破裂：1 條詞綴永久固定，之後任何通貨都動不了
+  const canFrac = it => it.inf.length ? '不能用在有勢力的物品' : it.m.some(x => x.fr) ? '不能用在已破裂的物品' : '';
+  const fracture = it => { const l = it.m.filter(x => !x.c), a = l[Math.floor(rnd() * l.length)]; if (a) it.m = it.m.map(x => x === a ? { ...x, fr: 1 } : x); };
+  orbs.frac = { n: '破裂石', d: '隨機固定 1 條詞綴（要有 4 條）', can: it => need(2)(it) || canFrac(it) || (it.m.filter(x => !x.c).length < 4 ? '至少要 4 條詞綴（工藝不算）' : ''), go: fracture };
+
+  // 異能固定詞綴（紅王灼烙總督、藍王吞噬天地）：it.el[0]、it.el[1] = { m, t 強度 1-6, d, v }
+  const EN = ['低階', '高階', '宏偉', '卓越', '精緻', '完美'], EC = [1, 2, 3, 4], el = it => it.el || [null, null];
+  const eldPool = (it, s, t) => { const g = ARMOUR_TAG[it.b.t], out = []; let total = 0; for (const m of ELD) { const w = m.s === s && m.w[g] ? m.w[g][t - 1] : 0; if (w > 0) { out.push([m, w]); total += w; } } return { out, total }; };
+  const ARMOUR_TAG = { 'Body Armour': 'body_armour', Helmet: 'helmet', Gloves: 'gloves', Boots: 'boots' };
+  const mkEld = (m, t) => { const d = { e: m.e[t - 1], z: m.z[t - 1] }; return { m, t, d, v: roll(d) }; };
+  const setEl = (it, s, x) => { const a = el(it).slice(); a[s] = x; it.el = a[0] || a[1] ? a : null; };
+  // 哪一邊支配：強度高的那邊；只有一邊時就是那邊；同強度沒有支配
+  const domSide = it => { const [a, b] = el(it); return !a && !b || a && b && a.t === b.t ? -1 : !b || a && a.t > b.t ? 0 : 1; };
+  const eldNo = it => !ARMOUR_TAG[it.b.t] ? '只能用在胸甲、頭部、手套、鞋子' : it.inf.length ? '不能用在有勢力的物品' : '';
+  for (const s of [0, 1]) for (const t of EC) orbs[`e${s}${t}`] = { n: EN[t - 1] + (s ? '異能靈液' : '異能灰燼'), d: s ? '吞噬天地固定詞綴' : '灼烙總督固定詞綴', el: 1, can: eldNo, go: it => { const { out } = eldPool(it, s, t); it.gi = 0; setEl(it, s, mkEld(out[pickW(out.map(x => x[1]))][0], t)); } };
+  // 衝突寶珠：同強度 50%，每差 1 階約差 11%（poewiki）；強的那邊比較難再升
+  const conflictUp = it => { const [a, b] = el(it); return Math.min(1, Math.max(0, .5 - .11 * (a.t - b.t))); };
+  orbs.conf = { n: '衝突寶珠', d: '一邊升 1 階，另一邊降 1 階', el: 1, can: it => eldNo(it) || (el(it)[0] && el(it)[1] ? '' : '要同時有灼烙總督和吞噬天地固定詞綴'), go: it => {
+    const s = rnd() < conflictUp(it) ? 0 : 1, a = el(it)[s], b = el(it)[1 - s];
+    if (a.t < 6) setEl(it, s, mkEld(a.m, a.t + 1));
+    setEl(it, 1 - s, b.t > 1 ? mkEld(b.m, b.t - 1) : null);
+  } };
+  const domCan = (it, r) => { const s = domSide(it); return eldNo(it) || (!it.el ? '要先有異能固定詞綴' : s < 0 ? '兩邊強度相同，沒有支配' : r.includes(it.r) ? '' : r.length > 1 ? '只能用在魔法或稀有物品' : '只能用在稀有物品'); };
+  const sideOf = it => domSide(it) === 0 ? 1 : 0, loose = it => { const k = protectedMods(it), p = sideOf(it); return it.m.filter(x => x.d.p === p && !k.has(x)); };
+  const sideLock = it => { const m = metaOf(it), p = sideOf(it); return (p ? m.P : m.S) ? `${p ? '前綴' : '後綴'}被鎖住了` : ''; };
+  orbs.echa = { n: '異能混沌石', d: '重骰支配那側的詞綴', el: 1, can: it => domCan(it, [2]) || sideLock(it), go: it => {
+    const p = sideOf(it), out = new Set(loose(it)); it.m = it.m.filter(x => !out.has(x));
+    const n = 1 + pickW([45, 45, 10]); while (count(it, p) < n && add(it, m => m.p === p));
+  } };
+  orbs.eexa = { n: '異能崇高石', d: '支配那側加 1 條', el: 1, can: it => domCan(it, [2]) || (open(it, sideOf(it)) > 0 ? '' : `${sideOf(it) ? '前綴' : '後綴'}滿了`), go: it => { const p = sideOf(it); add(it, m => m.p === p); } };
+  orbs.eann = { n: '異能無效石', d: '支配那側移除 1 條', el: 1, can: it => domCan(it, [1, 2]) || (loose(it).length ? '' : '那一側沒有可以移除的詞綴'), go: it => { const a = loose(it); it.m.splice(it.m.indexOf(a[Math.floor(rnd() * a.length)]), 1); } };
+
+  // 藥劑附魔
+  const flaskNo = it => it.b.c !== 'UtilityFlask' ? '只能用在功能型藥劑' : '';
+  const ench = (it, s) => { const l = ENC.filter(x => x.s === s && x.w), d = l[pickW(l.map(x => x.w))]; it.en = { d, v: roll(d) }; };
+  orbs.inst = { n: '滴注石', d: '加上自動使用附魔', fl: 1, can: flaskNo, go: it => ench(it, 0) };
+  orbs.enk = { n: '點燃石', d: '加上強化附魔，效果中不充能', fl: 1, can: flaskNo, go: it => ench(it, 1) };
+  const canEnch = it => it.b.t !== 'Flask' ? '只能用在藥劑' : '';
+
+  // 汙染：it.x = { t 結果, imps 腐化固定詞綴, tw 汙染兩次, gone 被摧毀, kb 保留原本固定詞綴 }
+  function vaalPool(it, skip = []) {
+    const d = isJewel(it.b) ? it.b.d === 'abyss_jewel' ? 'abyss_jewel' : 'jewel' : 'item', tags = new Set(it.b.g), out = [];
+    let total = 0;
+    for (const m of COR) { const w = m.d === d && m.l <= it.l && !m.g.some(g => skip.includes(g)) && firstWeight(m.w, tags); if (w > 0) { out.push([m, w]); total += w; } }
+    return { out, total };
+  }
+  const vaalMod = (it, skip) => { const { out } = vaalPool(it, skip); if (!out.length) return null; const d = out[pickW(out.map(x => x[1]))][0]; return { d, v: roll(d) }; };
+  function vaalImp(it, more) {
+    const y = vaalMod(it); if (!y) return;
+    if (!more && it.gi) { if (!it.b.i || rnd() < .5) { it.gi = 0; if (it.b.i) more = { kb: 1 }; } }
+    it.el = null; it.x = { t: 'imp', imps: [y], ...more };
+  }
+  orbs.vaal = { n: '瓦爾寶珠', d: '汙染物品，之後不能再改', can: it => it.b.t === 'Flask' ? '藥劑不能汙染' : '', go: it => {
+    const k = Math.floor(rnd() * 4);
+    it.x = { t: 'none', imps: [] };
+    if (k === 1) vaalImp(it);
+    else if (k === 2) {
+      it.x.t = 'rare'; it.r = 2;
+      if (isJewel(it.b)) return reforge(it);
+      const keep = protectedMods(it); it.m = it.m.filter(x => keep.has(x));
+      while (it.m.length < 6 && add(it));
+      if (it.s) { const n = 1 + Math.floor(rnd() * maxSock(it)); it.s = { c: Array.from({ length: n }, () => rollHue(it)), l: linkOf(n, 1 + Math.floor(rnd() * n)) }; }
+    } else if (k === 3) {
+      if (it.b.d === 'jewel') { it.x.t = 'uniq'; it.m = []; }
+      else if (it.s) { const w = it.s.c.map((c, i) => c === 'w' ? i : -1).filter(i => i >= 0); if (w.length) { const a = w[Math.floor(rnd() * w.length)]; it.x.t = 'sock'; it.s = { ...it.s, c: it.s.c.map((c, i) => i === a ? hue(it) : c) }; } }
+    }
+  } };
+  // 腐化祭壇（3.30）：第二次汙染。25% 加腐化固定詞綴、25% 白色插槽全變有色、50% 摧毀
+  orbs.altar = { n: '腐化祭壇', d: '第二次汙染', al: 1, o: [], can: it => it.b.t === 'Flask' || isJewel(it.b) ? '只能用在裝備' : !it.x ? '要先用瓦爾寶珠汙染' : it.x.tw ? '已經汙染兩次' : '', go: it => {
+    const r = rnd(), x = { ...it.x, tw: 1 };
+    if (r < .25) {
+      const old = x.imps, rep = old.length > 1 ? Math.floor(rnd() * old.length) : -1, rest = old.filter((_, i) => i !== rep), y = vaalMod(it, rest.flatMap(z => z.d.g));
+      if (y) { x.imps = [...rest, y]; x.kb = 0; it.el = null; it.gi = 0; } x.t2 = 'imp';
+    } else if (r < .5) { x.t2 = 'sock'; if (it.s) it.s = { ...it.s, c: it.s.c.map(c => c === 'w' ? hue(it) : c) }; }
+    else { x.t2 = 'gone'; x.gone = 1; }
+    it.x = x;
+  } };
+  // 花園：更容易／更不容易出同類（倍率沒有公布，用設定值）
+  for (const [k, z, up] of [['more', '更容易出同類詞綴', 1], ['less', '更不容易出同類詞綴', 0]]) orbs['hl_' + k] = { n: '花園重鑄：' + z, d: '重洗稀有物品', hl: z, o: [[W, 200]], can: it => it.r !== 2 ? '只能用在稀有物品' : it.m.some(x => x.d.s.length) ? '' : '物品上沒有可參考的詞綴類型', go: it => {
+    const t = new Set(it.m.filter(x => !x.c).flatMap(x => x.d.s)), k = Math.max(1, settings.like);
+    fx = { add: [], mul: m => m.s.some(x => t.has(x)) ? up ? k : 1 / k : 1 }; free = true; reforge(it); free = false; fx = null;
+  } };
+  // 藥劑沒有稀有階級；汙染後只剩工藝台的插槽類和腐化祭壇能用
+  for (const [k, o] of Object.entries(orbs)) {
+    const c = o.can;
+    o.can = it => it.x && it.x.gone ? '物品已經被摧毀' : it.x && !o.al && o.sk !== 2 ? '已汙染的物品不能再改' : it.b.t === 'Flask' && (k === 'regal' || k === 'alch') ? '藥劑沒有稀有階級' : c(it);
+  }
+  // 化石底下的詞綴池，給畫面顯示機率用
+  const fossilPool = it => { fx = fossilFx(sel.fos); const r = pool({ ...it, r: 2, m: [] }); fx = null; return r; };
+  const costOf = (id, it) => { const o = orbs[id], l = o.o || [[o.n, 1]]; return o.sk && it && it.x ? [...l, ['瓦爾寶珠', l[0][1]]] : l; };
+  const removable = it => protectedMods(it).size < it.m.length;
+
+  function use(it, id) {
+    const why = orbs[id].can(it);
+    if (why) return why;
+    if (id === 'aug' || id === 'exalt') { if (!pool(it).total) return '沒有可以加上的詞綴'; }
+    orbs[id].go(it); return '';
+  }
+  function canCraft(it, b) {
+    if (it.x) return it.x.gone ? '物品已經被摧毀' : '已汙染的物品不能再改';
+    if (!it.r) return '先把物品變成魔法或稀有';
+    if (!b.c.includes(it.b.c)) return '這個部位不能用';
+    const mt = metaOf(it), n = it.m.filter(x => x.c).length;
+    if (n >= (mt.multi ? 3 : 1)) return mt.multi ? '工藝詞綴已經 3 條' : '已經有工藝詞綴，要先移除';
+    if (open(it, b.p) <= 0) return b.p ? '前綴滿了' : '後綴滿了';
+    if (it.m.some(x => x.d.g.some(g => b.g.includes(g)))) return '物品上已經有同一類詞綴';
+    return '';
+  }
+  const craft = (it, b) => { const why = canCraft(it, b); if (!why) it.m.push({ d: b, v: roll(b), c: 1 }); return why; };
+  const clone = it => ({ ...it, m: it.m.slice() });
+
+  // 目標：{f 詞綴家族, l 最低需求等級, p}
+  const hit = (it, t) => it.m.some(x => !x.c && x.d.l >= t.l && (x.d.f || (x.d.f = family(x.d))) === t.f);
+  const done = (it, ts, all) => all ? ts.every(t => hit(it, t)) : ts.some(t => hit(it, t));
+  // 一步：回傳用掉的通貨 id
+  function autoStep(it, how, ts, all) {
+    const magic = how === 'alt';
+    if (how === 'ess') { if (it.r && use(it, 'ess')) return use(it, 'scour') || it.r ? null : 'scour'; if (it.r) return 'ess'; return use(it, 'ess') ? null : 'ess'; }
+    if (it.r === (magic ? 2 : 1)) { const was = it.m.length; if (use(it, 'scour') || (it.r && it.m.length === was) || it.r) return null; return 'scour'; }
+    if (it.r === 0) { const id = magic ? 'transmute' : 'alch'; use(it, id); return id; }
+    if (magic && it.m.length === 1) {
+      const side = it.m[0].d.p ? 0 : 1, got = ts.some(t => hit(it, t));
+      const want = ts.some(t => t.p === side && !hit(it, t));
+      if (want && (!all || got || ts.length === 1) && !use(it, 'aug')) return 'aug';
+    }
+    return use(it, how) ? null : how;
+  }
+  function impossible(ts, all, how, base) {
+    if (!ts.length) return '先在下面的詞綴池勾選想要的詞綴';
+    if (base.t === 'Flask' && how !== 'alt') return '藥劑只能用改造石洗';
+    if (!all) return '';
+    const lim = how === 'alt' ? 1 : isJewel(base) ? 2 : 3;
+    for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
+    return '';
+  }
+  return { init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;

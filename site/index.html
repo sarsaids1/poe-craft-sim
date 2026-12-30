@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>做裝模擬器</title>
+<meta name="claude:search" content="流亡黯道 Path of Exile 1 的做裝模擬器，繁體中文台服用語。選底材、物品等級和勢力，點通貨洗詞綴、用工藝台鎖詞綴，也有精髓、化石、支配之玉、勢力崇高石、花園工藝和星團珠寶，查每條詞綴的權重和機率，也能設定目標自動洗並統計平均花費。深酒紅色介面，中間是物品卡，用遊戲原本的物品圖。又稱 crafting simulator、詞綴模擬器。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<style>
+:root{--bg:#1c0c11;--pan:#2a141a;--pan2:#381c24;--ln:#5a313b;--ink:#f3e6e2;--dim:#c3a5a3;--rare:#ffe978;--magic:#a5a6ff;--craft:#b5d9f7;--hot:#f0643f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.55 "Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1360px;margin:auto;padding:0 16px}
+h1,h2,.name{font-family:"Noto Serif TC","PMingLiU",serif;line-height:1.15;margin:0}
+h1{font-size:28px}h2{font-size:22px;margin-bottom:12px}
+header.wrap{padding-block:14px}header p{margin:4px 0 0;color:var(--dim)}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+input,select,button{font:inherit;color:inherit}
+input[type=search],input[type=number],select{width:100%;height:44px;background:#14070b;border:1px solid var(--ln);border-radius:6px;padding:0 10px;font-size:16px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot);flex:none;margin:0}
+button{cursor:pointer;min-height:44px;background:var(--pan2);border:1px solid var(--ln);border-radius:6px;padding:0 14px}
+button:hover{border-color:var(--dim)}button.go{background:var(--hot);border-color:var(--hot);color:#1c0c11;font-weight:700}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--rare);outline-offset:2px}
+.off{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stage{background:var(--pan);border-block:1px solid var(--ln);padding:20px 0}
+.stage .wrap{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+#bases{height:240px;overflow:auto;border:1px solid var(--ln);border-radius:6px;background:#14070b;margin-top:8px}
+#bases button{display:flex;justify-content:space-between;width:100%;border:0;border-radius:0;background:none;text-align:start;gap:8px;align-items:center}
+#bases button:hover{background:var(--pan2)}#bases button[aria-pressed=true]{background:var(--ink)}
+#bases small{opacity:.7;white-space:nowrap}
+.inf button{padding:0 10px;font-size:14px}
+#card{background:#0d0507;border:2px solid var(--c);border-radius:4px;text-align:center;min-height:330px}
+#card .name{color:var(--c);font-size:24px;padding:14px 10px;background:linear-gradient(#0000,color-mix(in srgb,var(--c) 20%,#0d0507));border-bottom:1px solid var(--c)}
+#card .meta{color:var(--dim);font-size:14px;padding:8px 10px}
+#card .imp{color:var(--magic);padding:8px 14px;border-block:1px solid var(--ln);white-space:pre-line}
+#card ul{list-style:none;margin:0;padding:10px 12px}
+#card li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;padding:4px 0;color:var(--magic);align-items:baseline}
+#card li b{white-space:pre-line;font-weight:500}#card li small{color:var(--dim);font-size:13px}#card li small:first-child{text-align:start}#card li small:last-child{text-align:end}
+#card li.c b{color:var(--craft)}#card li.hit b{color:var(--hot)}#card li.sp{border-top:1px dashed var(--ln)}
+#card .none{color:var(--dim);padding:48px 16px}
+.orbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.art{display:block;background-repeat:no-repeat;margin:auto;flex:none}.ico{display:inline-grid;place-items:center;flex:none;vertical-align:middle}.th{width:40px;flex:none}#bases button>span:nth-child(2){flex:1}.pic{padding:12px 0 0}
+.cost{display:flex;gap:6px;align-items:center;justify-content:end;white-space:nowrap}.cost+.cost{margin-top:2px}
+.pick button{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--ln);border-radius:0;text-align:start;padding:8px 6px;line-height:1.35}.pick button:hover{background:var(--pan2)}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.pick small{display:block;color:var(--dim);white-space:pre-line}.pick [aria-pressed=true] small{color:inherit}
+#foscost{color:var(--rare);font-size:14px;margin-bottom:10px}#foscost .cost{justify-content:start}
+.orbs button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 8px;align-items:center;text-align:start;padding:6px 8px;line-height:1.25}
+.orbs small{display:block;color:var(--dim);font-size:13px}
+.orbs output{color:var(--rare);font-size:13px;grid-column:2}
+#msg{min-height:26px;color:var(--rare);margin:10px 0 0}
+main{padding:28px 0 40px}
+main .wrap{display:grid;gap:36px;grid-template-columns:minmax(0,1fr)}
+.fam{border-bottom:1px solid var(--ln)}
+.fam>button{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:2px 10px;width:100%;background:none;border:0;border-radius:0;padding:9px 0;text-align:start}
+.fam>button:hover{background:var(--pan)}
+.fam span{white-space:pre-line}.fam em{font-style:normal;text-align:end;color:var(--rare)}
+.fam i{grid-column:1/-1;height:4px;background:var(--pan2);border-radius:2px;overflow:hidden}.fam i::before{content:"";display:block;height:100%;width:var(--w);background:var(--magic)}
+.tag{display:inline-block;font-size:13px;font-weight:500;color:var(--bg);background:var(--dim);border-radius:3px;padding:0 5px;margin-inline-start:6px}
+.tier{display:grid;grid-template-columns:20px 32px minmax(0,1fr) 62px;gap:8px;align-items:center;min-height:44px;margin:0;padding:4px 0 4px 8px;color:var(--ink);font-size:15px;cursor:pointer;line-height:1.35}
+.tier:hover{background:var(--pan)}.tier div{white-space:pre-line}.tier small{color:var(--dim);display:block;font-size:13px}.tier em{text-align:end;font-style:normal}
+.cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+h3{font-size:17px;margin:14px 0 4px;display:flex;justify-content:space-between;gap:8px}h3 small{font-weight:400;color:var(--dim)}
+section.box{background:var(--pan);border:1px solid var(--ln);border-radius:8px;padding:18px}
+#harvest h3{margin:14px 0 4px;font-size:16px}#harvest h3:first-child{margin-top:0}.hint{margin:0 0 8px;color:var(--dim);font-size:15px}.tier.up{color:var(--rare);cursor:default}
+#flbench b{font-weight:500}
+#harvest button,#bench button,#sbench button,#flbench button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--ln);border-radius:0;text-align:start;padding:8px 2px;align-items:center;line-height:1.35}
+#harvest button:hover,#bench button:hover,#sbench button:hover,#flbench button:hover{background:var(--pan2)}#bench b{font-weight:500;color:var(--craft);white-space:pre-line}#bench small{color:var(--dim);display:block}#harvest em,#bench em,#sbench em,#flbench em{font-style:normal;color:var(--rare);font-size:14px;text-align:end}
+#goals{list-style:none;margin:0 0 10px;padding:0}#goals li{display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--ln);padding:4px 0}#goals span{white-space:pre-line}#goals small{display:block;color:var(--dim)}#goals button{flex:none}
+#res{margin-top:12px}#res strong{font-size:26px;color:var(--rare);line-height:1.25;display:block}#res p{margin:4px 0}
+#log{margin:8px 0 0;padding:0;list-style:none;color:var(--dim);font-size:14px;max-height:190px;overflow:auto}
+#spent>span{display:flex;align-items:center;gap:6px}#spent{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}#spent b{color:var(--rare)}
+#card .cor{color:#ff5a4a;font-weight:700;margin:0;padding:12px;border-top:1px solid var(--ln)}#card .cor small{display:block;font-weight:400;color:var(--dim)}
+#donor{margin-top:12px}.don{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px}.don .th{width:56px}.don p{margin:2px 0;color:var(--magic);white-space:pre-line}.don small{display:block;color:var(--dim)}
+#elist button{display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--ln);border-radius:0;text-align:start;padding:8px 6px;line-height:1.35;white-space:pre-line}#elist button:hover{background:var(--pan2)}#elist button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#elist em{font-style:normal;text-align:end;color:var(--rare)}#elist [aria-pressed=true] em{color:inherit}
+section.box{scroll-margin-top:12px}
+.socks{display:flex;justify-content:center;align-items:center;padding:10px 0 2px}.socks b{width:24px;height:24px;border-radius:50%;border:2px solid #d9c9a3;background:#e9e6df}.socks i{width:14px;height:4px}.socks i.ln{background:#d9b45f}.socks .s-r{background:#c8372d}.socks .s-g{background:#3f9d4a}.socks .s-b{background:#3f69d6}
+#card li.fr b{color:#d2bf8a}
+#vfour,.odd,#vlist{list-style:none;margin:0;padding:0}#vfour li,.odd li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--ln)}#vfour b,.odd b,#vlist em{color:var(--rare);font-style:normal}#vfour small,.odd small{display:block;color:var(--dim)}#vlist li{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;padding:6px 0;border-bottom:1px solid var(--ln)}#vlist span{white-space:pre-line}#vlist em{text-align:end}
+.stack{display:grid;gap:20px;align-content:start}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0 12px}
+footer{border-top:1px solid var(--ln);background:var(--pan);padding:22px 0 40px;color:var(--dim);font-size:15px}footer li{margin:6px 0;max-width:70ch}footer b{color:var(--ink)}a{color:var(--craft)}
+@media(min-width:680px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.stage .wrap{grid-template-columns:260px minmax(0,1fr)}.tray{grid-column:1/-1}.orbs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1080px){.stage .wrap{grid-template-columns:270px minmax(0,1fr) 480px}.tray{grid-column:auto}.orbs{grid-template-columns:repeat(3,minmax(0,1fr))}main .wrap{grid-template-columns:minmax(0,1fr) 380px}}
+
+.tray{display:grid;align-content:start}
+.pane{border:1px solid var(--ln);border-radius:6px;background:var(--pan2);margin-bottom:4px}
+.pane>summary{list-style:none;padding:0 10px;min-height:44px;justify-content:space-between;gap:6px;font-size:15px}.pane>summary::-webkit-details-marker{display:none}
+.pane>summary::after{content:"";width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg;margin-top:-4px;flex:none}.pane[open]>summary::after{rotate:225deg;margin-top:4px;border-color:currentColor}
+.pane>summary:hover{background:color-mix(in srgb,var(--ink) 8%,var(--pan2))}.pane[open]>summary{color:var(--rare)}
+.pane>.body{background:var(--bg);padding:12px;border-radius:0 0 6px 6px}
+.body,.part{display:flex;flex-direction:column;gap:10px}.body>*,.part>*{flex:none;margin-block:0}
+.body .hint{margin:0;font-size:14px}.body label{margin:0}.body .orbs{grid-template-columns:repeat(3,minmax(0,1fr))}.body .orbs small{display:none}.body .orbs button{padding:4px 8px;min-height:54px}
+.body .fit{flex:0 1 auto;min-height:60px;max-height:480px;overflow:hidden;margin:0}
+#ess,#fos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start;grid-auto-rows:max-content}.pick button{font-size:15px;padding:6px 4px;gap:8px}.pick small{font-size:13px;line-height:1.3}
+.sub{display:flex}.sub button{flex:1;min-height:36px;padding:0 6px;font-size:14px;border-radius:0;margin-inline-start:-1px}.sub button:first-child{border-radius:6px 0 0 6px;margin:0}.sub button:last-child{border-radius:0 6px 6px 0}
+.bar{display:flex;gap:8px}.bar>input,.bar>select{flex:1}.bar>button{flex:none;padding:0 10px}
+.pager{display:flex;justify-content:center;align-items:center;gap:14px}.pager button{min-height:36px}.pager span{min-width:48px;text-align:center;color:var(--dim)}
+.body .dock{margin-top:auto}@media(min-width:1080px){#bench .cost>span:last-child,#harvest .cost>span:last-child,#sbench .cost>span:last-child,#flbench .cost>span:last-child{display:none}#bench em,#harvest em,#sbench em,#flbench em{display:flex;gap:10px}#bench .cost,#harvest .cost,#sbench .cost,#flbench .cost{margin:0}#bench button,#harvest button,#sbench button,#flbench button{min-height:38px;padding:4px 2px}#bench button>span{display:flex;justify-content:space-between;gap:10px;align-items:baseline}#bench small{flex:none}#elist button{min-height:38px;padding:5px 4px}}#foscost{display:flex;flex-wrap:wrap;gap:2px 12px;align-content:center;min-height:56px;margin:0 0 8px;font-size:13px}#foscost .cost{margin:0}
+#res{margin:0}#res strong{font-size:19px}
+#picked{bottom:0;margin:0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+@media(min-width:1080px) and (min-height:640px){
+.top{height:100dvh;display:flex;flex-direction:column}.top header{width:100%;display:flex;align-items:baseline;gap:16px}.top header p{margin:0}
+.stage{flex:1;min-height:0;padding:16px 0}.stage .wrap{height:100%;grid-template-rows:minmax(0,1fr)}
+.pickcol,.mid,.tray{display:flex;flex-direction:column;min-height:0;height:100%}.pickcol{overflow:auto}.pickcol>*{flex:none}#bases{flex:1 1 160px;min-height:160px;height:auto}
+#card{min-height:0;flex:0 1 auto;overflow:auto}.mid>:not(#card){flex:none}
+.tray{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;grid-auto-rows:36px}.pane{margin:0}.pane>summary{min-height:34px}
+.pane[open]{border-color:var(--rare)}.pane>.body{position:absolute;inset:calc(var(--rows,4)*40px + 4px) 0 0;border:1px solid var(--ln);border-radius:6px;overflow:auto}
+.pane>.body>.part{flex:0 1 auto;min-height:0}.body>.part:has(.dock){flex:1 1 auto}.body .fit{max-height:none}
+}
+</style></head><body>
+<div class="top"><header class="wrap"><h1>做裝模擬器</h1><p id="load">載入 3.30 詞綴資料中…</p></header>
+<div class="stage"><div class="wrap">
+ <div class="pickcol">
+  <label for="type" style="margin-top:0">部位</label><select id="type"></select>
+  <label for="find">底材</label><input id="find" type="search" placeholder="搜尋中文或英文名稱" autocomplete="off">
+  <div id="bases"></div>
+  <label for="ilvl">物品等級</label><input id="ilvl" type="number" min="1" max="100" value="85" inputmode="numeric">
+  <div id="infbox"><label id="infl">底材自帶勢力（最多 2 種）</label><div class="row inf" id="inf" role="group" aria-labelledby="infl"></div></div>
+  <div id="cl" hidden><label for="skill">小天賦</label><select id="skill"></select><label for="nodes">天賦數量</label><select id="nodes"></select></div>
+ </div>
+ <div class="mid"><div id="card"></div>
+  <div class="row" style="margin-top:14px"><button id="undo">復原</button><button id="fresh">換一件新的</button><button id="copy">複製到 PoB</button><button id="toLow">看詞綴池</button></div>
+  <p id="msg" role="status"></p></div>
+ <div class="tray" id="tray">  <details class="pane" name="craft" id="curbox" open><summary>通貨</summary><div class="body"><div class="orbs" id="orbs"></div></div></details>
+  <details class="pane" name="craft" id="xbox"><summary>勢力通貨</summary><div class="body"><div class="orbs" id="xorbs"></div><div id="donor"></div></div></details>
+  <details class="pane" name="craft" id="essbox"><summary>精髓</summary><div class="body"><label for="esst" style="margin-top:0">等級</label><select id="esst"><option value="7">破空</option><option value="6">尖嘯</option><option value="5">咆哮</option><option value="4">哀嚎（限普通物品）</option><option value="3">啼泣（限普通物品）</option><option value="2">呢喃（限普通物品）</option><option value="1">低語（限普通物品）</option><option value="0">特殊精髓</option></select><div class="pick fit" id="ess"></div><div class="dock"><button id="essgo" class="go">使用精髓</button></div></div></details>
+  <details class="pane" name="craft" id="fosbox"><summary>化石</summary><div class="body"><div class="pick fit" id="fos"></div><div class="dock"><div id="foscost"></div><button id="fosgo" class="go">用化石重鑄</button></div></div></details>
+  <details class="pane" name="craft" id="harbox"><summary>花園工藝</summary><div class="body"><p class="hint">只能用在稀有物品，鎖前綴和鎖後綴有效。</p><div class="sub" id="hsub" role="group"><button data-p="h" aria-pressed="true">重鑄</button><button data-p="r" aria-pressed="false">換抗性</button><button data-p="d" aria-pressed="false">換傷害</button><button data-p="a" aria-pressed="false">加減詞綴</button></div><div id="harvest" class="fit"></div></div></details>
+  <details class="pane" name="craft" id="benbox"><summary>工藝台</summary><div class="body"><div class="sub" id="bsub" role="group"><button data-p="1" aria-pressed="true">前綴</button><button data-p="0" aria-pressed="false">後綴</button><button data-p="m" aria-pressed="false">鎖詞綴等</button></div><div class="bar"><input id="bq" type="search" autocomplete="off" aria-label="搜尋工藝" placeholder="搜尋，例如：變更、生命"><button id="btop" aria-pressed="true">只看最高階</button><button id="uncraft" title="花費 1 重鑄石">移除工藝</button></div><div id="bench" class="fit"></div></div></details>
+  <details class="pane" name="craft" id="eldbox"><summary>紅王、藍王</summary><div class="body"><div class="sub" id="esub" role="group"><button data-p="o" aria-pressed="true">異能通貨</button><button data-p="l" aria-pressed="false">選詞綴洗</button></div><div class="part" data-part="o"><p id="einfo" class="hint"></p><div class="orbs" id="eorbs"></div></div><div class="part" data-part="l" hidden><div class="bar"><button id="es0" aria-pressed="true">灼烙總督</button><button id="es1" aria-pressed="false">吞噬天地</button><select aria-label="強度" id="et"><option value="1">低階</option><option value="2">高階</option><option value="3">宏偉</option><option value="4">卓越</option><option value="5">精緻（限衝突寶珠）</option><option value="6">完美（限衝突寶珠）</option></select></div><div class="sub" id="psub" role="group"><button data-p="0" aria-pressed="true">一般</button><button data-p="1" aria-pressed="false">傳奇頭目面前</button><button data-p="2" aria-pressed="false">巔峰頭目面前</button></div><input id="eq" type="search" autocomplete="off" aria-label="搜尋詞綴" placeholder="搜尋，例如：生命"><div id="elist" class="fit"></div><div class="dock"><button id="ego" class="go"></button></div></div></div></details>
+  <details class="pane" name="craft" id="sockbox"><summary>插槽連線</summary><div class="body"><div class="sub" id="ssub" role="group"><button data-p="o" aria-pressed="true">通貨</button><button data-p="b" aria-pressed="false">工藝台</button></div><p id="sinfo" class="hint"></p><div class="part" data-part="o"><div class="orbs" id="sorbs"></div><button id="slink">鏈結石洗到全部連線</button></div><div class="part" data-part="b" hidden><div id="sbench" class="fit"></div></div></div></details>
+  <details class="pane" name="craft" id="flbox"><summary>藥劑附魔</summary><div class="body"><div class="sub" id="fsub" role="group"><button data-p="o" aria-pressed="true">通貨</button><button data-p="b" aria-pressed="false">工藝台附魔</button></div><div class="part" data-part="o"><p class="hint">滴注石和點燃石只能用在功能型藥劑，新的附魔會蓋掉舊的。</p><div class="orbs" id="florbs"></div><button id="unench">移除附魔（3 重鑄石）</button></div><div class="part" data-part="b" hidden><div id="flbench" class="fit"></div></div></div></details>
+  <details class="pane" name="craft" id="vbox"><summary>瓦爾、祭壇</summary><div class="body"><div class="sub" id="vsub" role="group"><button data-p="v" aria-pressed="true">瓦爾寶珠</button><button data-p="l" aria-pressed="false">腐化詞綴</button><button data-p="a" aria-pressed="false">腐化祭壇</button></div><div class="part" data-part="v"><ul id="vfour"></ul><div class="dock"><button id="vaalgo" class="go">使用瓦爾寶珠</button></div></div><div class="part" data-part="l" hidden><p id="vsum" class="hint"></p><ul id="vlist" class="fit"></ul></div><div class="part" data-part="a" hidden><p class="hint">神廟的腐敗之地，用在已汙染的裝備，只能一次。</p><ul class="odd"><li><b>25%</b><span>加 1 條腐化固定詞綴<small>已經有 2 條時，隨機換掉 1 條</small></span></li><li><b>25%</b><span>白色插槽全部變成有色</span></li><li><b>50%</b><span>摧毀物品</span></li></ul><div class="dock"><button id="altar" class="go">第二次汙染</button></div></div></div></details>
+  <details class="pane" name="craft" id="autobox"><summary>自動洗</summary><div class="body"><ul id="goals" class="fit"></ul>
+   <div class="row"><button id="mAll" aria-pressed="true">全部都要</button><button id="mAny" aria-pressed="false">任一即可</button></div>
+   <label for="how">用什麼洗</label><select id="how"><option value="alt">改造石＋增幅石（魔法物品）</option><option value="chaos">混沌石（稀有物品）</option></select>
+   <div class="row" style="margin-top:12px"><button class="go" id="once">洗到為止</button><button id="many">模擬 200 次看平均</button><button id="stop" hidden>停止</button></div>
+   <div id="res" role="status"></div></div></details>
+ </div>
+</div></div></div>
+<main id="low"><div class="wrap">
+ <section><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">詞綴池</h2><button id="toTop">回到物品</button></div>
+  <div class="row"><button id="vBlank" aria-pressed="true">空白底材</button><button id="vFos" aria-pressed="false">用選好的化石</button><button id="vNow" aria-pressed="false">目前物品的下一條</button></div>
+  <label for="q">搜尋詞綴（空格分開多個關鍵字）</label><input id="q" type="search" placeholder="例如：混沌抗性" autocomplete="off">
+  <p id="basis" style="color:var(--dim);margin:8px 0 0"></p>
+  <div class="cols" id="pool"></div><div class="dock" id="picked" hidden><span id="pickn"></span><button id="toAuto" class="go">去自動洗</button></div></section>
+ <div class="stack">
+  <section class="box"><h2>已用掉的通貨</h2><p id="spent"></p><div class="row" style="margin-top:10px"><button id="zero">歸零</button></div><ul id="log"></ul></section>
+  <section class="box"><details><summary>沒有公布的機率設定</summary>
+   <p style="margin:0;color:var(--dim)">官方沒有公布這幾個數字，可以自己改。</p>
+   <div class="odds"><div><label for="r4">稀有 4 條比重</label><input id="r4" type="number" min="0"></div><div><label for="r5">稀有 5 條比重</label><input id="r5" type="number" min="0"></div><div><label for="r6">稀有 6 條比重</label><input id="r6" type="number" min="0"></div><div><label for="magic2">魔法 2 條（%）</label><input id="magic2" type="number" min="0" max="100"></div><div><label for="j3">珠寶 3 條（%）</label><input id="j3" type="number" min="0" max="100"></div><div><label for="six">六連：幾顆中 1 次</label><input id="six" type="number" min="1"></div><div><label for="col">插槽有色（%）</label><input id="col" type="number" min="0" max="100"></div><div><label for="like">花園同類倍率</label><input id="like" type="number" min="1"></div></div></details></section>
+ </div>
+</div></main>
+<footer><div class="wrap"><h2>資料來源和限制</h2><ul>
+<li><b>權重和需求等級</b>：RePoE 匯出的遊戲資料，和 Path of Building 2.69.1 比對過，3,999 條完全一致，4 條 PoB 沒有收錄。腐化固定詞綴 276 條也全部一致。</li>
+<li><b>翻譯</b>：優先用台服市集的詞綴文字，少數用 PoeCharm 的台服翻譯。</li>
+<li><b>工藝台花費</b>：鎖詞綴的價錢和 <a href="https://poedb.tw/us/Version_3.30.0">3.30 版本公告</a>一致。鎖詞綴對各通貨的作用依 <a href="https://poedb.tw/us/metamods">poedb 對照表</a>，並依 3.30 公告修正：「不能骰出攻擊／法術詞綴」不再擋無效石。</li>
+<li><b>支配之玉</b>：升級對照來自 <a href="https://poedb.tw/us/Orb_of_Dominance">poedb 清單</a>。低階詞綴會先升一階，最高階才變昇華。選到哪一條是隨機。</li>
+<li><b>花園重鑄花費</b>：來自 <a href="https://poedb.tw/us/Horticrafting">poedb</a>。poedb 沒寫星團珠寶能不能用，這裡依玩家在遊戲裡的確認當作可以。</li>
+<li><b>精髓</b>：保證的詞綴和 <a href="https://poedb.tw/us/Essence">poedb</a> 同一份遊戲資料。低語到哀嚎只能用在普通物品，其他詞綴也有等級上限。</li>
+<li><b>化石</b>：權重倍率來自遊戲資料。<b>未驗證</b>：神聖化石「高階更常見」用社群公式（需求等級比 40 每高 1 級多 1%）；多顆化石的「更多」用相加計算，社群對相加或相乘有爭議；星團珠寶和一般珠寶能不能用化石也沒查到說明，這裡當作可以。</li>
+<li><b>鎖詞綴</b>：物品上有鎖詞綴時，精髓和化石不能用（poedb 對照表）。</li>
+<li><b>花園換抗性、換傷害</b>：對照 <a href="https://poedb.tw/us/Harvest_league">poedb 的詞綴對應表</a>，只收標示啟用的，數值重骰。工藝抗性在表上是停用，所以不能換。暴擊加成、持續傷害加成和敵人抗性光環表上有列，但有玩家回報換不了或說法不明，這裡沒有開放。</li>
+<li><b>花園加減詞綴</b>：先加指定類型 1 條，再從其他沒鎖的詞綴隨機移除 1 條（<a href="https://maxroll.gg/poe/crafting/harvest-crafting-guide">maxroll</a>）。<b>未驗證</b>：該側滿了能不能用，這裡當作要有空位。</li>
+<li><b>星團珠寶</b>：大天賦上限依 <a href="https://poedb.tw/us/Cluster_Jewel">poedb</a>，大型 3 個（後綴最多 1 個）、中型 2 個、小型 1 個。</li>
+<li><b>未驗證：詞綴條數</b>。稀有 8:3:1 是社群常用值，和一份 1,000 次混沌石的玩家實測（674／239／87）接近。魔法 50% 和珠寶 65% 沒有找到可靠來源。</li>
+<li><b>未驗證：「1條／2條詞綴無法被變更」</b>實際鎖哪一條，這裡當作隨機。</li>
+<li><b>喚醒者之玉</b>：規則依 <a href="https://poedb.tw/us/Awakeners_Orb">poedb</a>。兩件要同部位、各 1 種不同勢力，各隨機留 1 條勢力詞綴，階級保留、數值重骰（<a href="https://www.poewiki.net/wiki/Awakener's_Orb">poewiki</a>）；同一群組的兩條只留 1 條。鎖詞綴對它沒有作用。<b>未驗證</b>：昇華詞綴也會保留（攻略這樣用，但沒有明文）；沒有勢力詞綴的祭品仍可用。普通物品沒查到能不能用，所以沒有開放。</li>
+<li><b>瓦爾寶珠</b>：四種結果依 <a href="https://poedb.tw/us/Vaal_Orb">poedb</a>，插槽那一種依 <a href="https://poedb.tw/us/Version_3.29.0">3.29 公告</a>改成「1 個白色插槽變有色」。機率相等依 <a href="https://maxroll.gg/poe/resources/corruption">maxroll</a>，官方沒有公布。<b>未驗證</b>：重洗後的珠寶有幾條詞綴；星團和深淵珠寶的第四種結果。</li>
+<li><b>腐化祭壇</b>：依 <a href="https://poedb.tw/us/Version_3.30.0">3.30 公告</a>，用在已汙染的裝備。25／25／50% 依 <a href="https://www.poewiki.net/wiki/Locus_of_Corruption">poewiki</a>。</li>
+<li><b>異能固定詞綴</b>：權重和 PoB 全部一致，通貨規則依 <a href="https://poedb.tw/us/Orb_of_Conflict">poedb</a>。衝突寶珠同強度各 50%，每差 1 階差 11%（<a href="https://www.poewiki.net/wiki/Orb_of_Conflict">poewiki</a>）。異能混沌石通常洗出 1～2 條、偶爾 3 條（<a href="https://maxroll.gg/poe/crafting/eldritch-crafting">maxroll</a>），這裡用 45／45／10%。<b>未驗證</b>：物品等級有沒有限制（詞綴資料標 75 級，這裡不限制）；異能混沌石理不理會鎖詞綴（當作理會，異能無效石確定會）；完美階再升一次的結果。</li>
+<li><b>破裂</b>：破裂石和破裂化石依 <a href="https://poedb.tw/us/Fracturing_Orb">poedb</a> 和 3.29 公告。<b>未驗證</b>：工藝詞綴不算進 4 條，也不會被破裂；喚醒者之玉能不能用在破裂物品，先不開放。</li>
+<li><b>特殊化石</b>：雕紋必有浮誇、錯亂、極恐、譫妄其中 1 種精髓的詞綴（<a href="https://poedb.tw/us/Glyphic_Fossil">poedb</a>）。糾結每次隨機 1 類 30 倍、另 1 類不出現（<a href="https://maxroll.gg/poe/resources/crafting-resources">maxroll</a>），另有 10% 出現精髓詞綴；詞綴池顯示不含這個隨機效果。</li>
+<li><b>插槽</b>：數量比重 100:90:80:30:5:1 和物品等級限制依 <a href="https://www.poewiki.net/wiki/Jeweller's_Orb">poewiki</a>，那是武器的數字，其他部位也套用。六連約 1,000 顆中 1 次（品質 20%）。<b>估計值</b>：2～5 連線的機率、每格有色的機率、顏色比重。不模擬品質。</li>
+<li><b>藥劑</b>：詞綴權重和 PoB 一致，附魔依 <a href="https://poedb.tw/us/Instilling_Orb">poedb</a>。不模擬品質，不含酊劑。</li>
+<li><b>花園同類重鑄</b>：選項和花費在 <a href="https://poedb.tw/us/Horticrafting">poedb</a>，倍率沒有公布，預設 10 倍，可以自己改。</li>
+<li><b>圖片</b>：遊戲原圖，版權屬於 Grinding Gear Games。</li>
+<li><b>沒有做</b>：機會石（機率沒有公布）、物品品質、酊劑。</li>
+</ul></div></footer>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body></html>

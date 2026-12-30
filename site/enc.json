@@ -1,0 +1,23 @@
+[
+{"k":"FlaskEnchantmentSealIncreasedEffect_","s":1,"w":250,"b":0,"z":"效果持續時間內不會獲得充能\n增加 (60-70)% 效果","e":"Gains no Charges during Effect\n(60-70)% increased effect"},
+{"k":"FlaskEnchantmentSealIncreasedDuration","s":1,"w":100,"b":0,"z":"效果持續時間內不會獲得充能\n增加 (80-100)% 持續時間","e":"Gains no Charges during Effect\n(80-100)% increased Duration"},
+{"k":"FlaskEnchantmentSealIncreasedChargesGained","s":1,"w":100,"b":0,"z":"效果持續時間內不會獲得充能\n增加 (60-80)% 充能恢復","e":"Gains no Charges during Effect\n(60-80)% increased Charge Recovery"},
+{"k":"FlaskEnchantmentSealReducedChargesUsed","s":1,"w":100,"b":0,"z":"效果持續時間內不會獲得充能\n每次使用減少 (35-25)% 充能","e":"Gains no Charges during Effect\n(35-25)% reduced Charges per use"},
+{"k":"FlaskEnchantmentSealMaximumCharges____","s":1,"w":100,"b":0,"z":"效果持續時間內不會獲得充能\n+(40-60) 最大充能","e":"Gains no Charges during Effect\n+(40-60) to Maximum Charges"},
+{"k":"FlaskEnchantmentInjectorAdjacentFlasks___","s":0,"w":100,"b":1,"z":"當相鄰的藥劑被使用時使用","e":"Used when an adjacent Flask is used"},
+{"k":"FlaskEnchantmentInjectorFlaskEffectEnd","s":0,"w":100,"b":1,"z":"藥劑效果結束時再次使用","e":"Reused at the end of this Flask's effect"},
+{"k":"FlaskEnchantmentInjectorOnFullCharges__","s":0,"w":100,"b":1,"z":"當充能滿時使用","e":"Used when Charges reach full"},
+{"k":"FlaskEnchantmentInjectorOnGuardSkillUsed","s":0,"w":100,"b":1,"z":"當你使用守衛技能時使用","e":"Used when you Use a Guard Skill"},
+{"k":"FlaskEnchantmentInjectorOnTravelSkillUsed","s":0,"w":100,"b":1,"z":"當你使用快行技能時使用","e":"Used when you Use a Travel Skill"},
+{"k":"FlaskEnchantmentInjectorOnGuardSkillExpired","s":0,"w":0,"b":0,"z":"當你失去守衛技能增益效果時使用","e":"Used when you lose a Guard Skill Buff"},
+{"k":"FlaskEnchantmentInjectorOnHittingRareOrUnique_","s":0,"w":100,"b":1,"z":"若沒有效果時，當你擊中稀有或傳奇敵人時使用","e":"Used when you Hit a Rare or Unique Enemy, if not already in effect"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByFreeze__","s":0,"w":100,"b":1,"z":"當你被冰凍時使用","e":"Used when you become Frozen"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByChill","s":0,"w":100,"b":1,"z":"當你被冰緩時使用","e":"Used when you become Chilled"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByShock_","s":0,"w":100,"b":1,"z":"當你被感電時使用","e":"Used when you become Shocked"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByIgnite","s":0,"w":100,"b":1,"z":"當你被點燃時使用","e":"Used when you become Ignited"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByBleed","s":0,"w":100,"b":1,"z":"當你開始流血時使用","e":"Used when you start Bleeding"},
+{"k":"FlaskEnchantmentInjectorOnAffectedByPoison_","s":0,"w":100,"b":1,"z":"當你被中毒時使用","e":"Used when you become Poisoned"},
+{"k":"FlaskEnchantmentInjectorOnDamageBlocked","s":0,"w":100,"b":1,"z":"當你格擋時使用","e":"Used when you Block"},
+{"k":"FlaskEnchantmentInjectorOnTakingSavageHit_","s":0,"w":100,"b":1,"z":"當你承受殘暴之擊時使用","e":"Used when you take a Savage Hit"},
+{"k":"FlaskEnchantmentInjectorOnUsingLifeFlask","s":0,"w":100,"b":1,"z":"當你使用生命藥劑時使用","e":"Used when you use a Life Flask"}
+]

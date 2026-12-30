@@ -1,0 +1,37 @@
+// 第六版規則測試
+const E=require('./site/engine.js'),fs=require('fs'),assert=require('assert');const J=f=>JSON.parse(fs.readFileSync(__dirname+'/site/'+f+'.json','utf8'));
+const B=J('bases'),M=J('mods'),C=J('bench'),ESS=J('ess'),FOS=J('fos'),ELD=J('eld'),ENC=J('enc');E.init(M,{cor:J('cor'),eld:ELD,enc:ENC,ess:ESS});
+const so=b=>b.so?{c:['w'],l:[]}:undefined,mk=(n,l,inf=[],r=0)=>{const b=B.find(x=>x.e===n);return{b,l,inf,r,m:[],s:so(b)}},craft=(it,e)=>E.craft(it,C.find(b=>b.e===e&&b.c.includes(it.b.c))),ok=(it,id)=>assert.equal(E.use(it,id),'',id);
+const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new Set(g).size,g.length)};
+// 隨機亂玩：破裂詞綴永遠不變
+{const ids=Object.keys(E.orbs).filter(i=>i!=='awa');let n=0,used={},frN=0;for(let k=0;k<12000;k++){const b=B[(k*17)%B.length];let it={b,l:1+k%86,inf:k%3?[]:Object.keys(b.f).slice(0,1),r:0,m:[],s:so(b),k:b.s&&b.s[0].t};const bs=C.filter(x=>x.c.includes(b.c));
+ for(let i=0;i<30;i++){E.sel.ess=ESS[Math.floor(Math.random()*ESS.length)];E.sel.fos=FOS.filter(()=>Math.random()<.08).slice(0,4);const id=ids[Math.floor(Math.random()*ids.length)];if(id==='vaal'&&Math.random()<.8)continue;const fr=it.m.find(x=>x.fr),x0=it.x,lk=E.metaOf(it),old=it.m.slice();const why=E.use(it,id);if(!why){n++;used[id]=(used[id]||0)+1;
+  if(fr){frN++;if(!it.x||it.x.t!=='uniq')assert(it.m.includes(fr),'fr '+id);assert.equal(it.m.filter(x=>x.fr).length,1)}
+  if(lk.P&&id!=='divine')old.filter(x=>x.d.p&&!(id==='frac')).forEach(x=>assert(it.m.some(y=>y.d===x.d),'P '+id));if(lk.S&&id!=='divine')old.filter(x=>!x.d.p).forEach(x=>assert(it.m.some(y=>y.d===x.d),'S '+id));
+  if(x0)assert(id==='altar'||E.orbs[id].sk===2,id);if(b.t==='Flask')assert(it.r<2&&!it.x);assert(E.costOf(id,it).every(c=>c[1]>0))}
+  if(bs.length&&Math.random()<.4)E.craft(it,bs[Math.floor(Math.random()*bs.length)]);
+  if(it.r)assert(E.count(it,1)<=E.cap(it)&&E.count(it,0)<=E.cap(it),id);groups(it);
+  if(it.s){assert(it.s.l.length===it.s.c.length-1&&it.s.c.length<=b.so)}if(it.el){assert(!it.inf.length);it.el.forEach((y,s)=>y&&assert(y.m.s===s&&y.t>=1&&y.t<=6&&!/\(-?\d[\d.]*-/.test(E.text(y))))}}}
+ console.log('random ok',n,'破裂後操作',frN,'never used',ids.filter(i=>!used[i]))}
+// 破裂石
+{const it=mk('Titan Greaves',85,[],2);while(it.m.length<4)ok(it,'chaos');ok(it,'frac');const f=it.m.find(x=>x.fr);assert(E.use(it,'frac').includes('已破裂'));for(let i=0;i<300;i++){ok(it,'chaos');assert(it.m.includes(f))}ok(it,'scour');assert(it.r===0&&it.m.length===1);ok(it,'transmute');ok(it,'alt');ok(it,'regal');assert(it.m.includes(f)&&it.r===2);while(!E.use(it,'annul'));assert(it.m.length===1);const e=mk('Titan Greaves',85,['elder'],2);ok(e,'chaos');assert(E.use(e,'frac').includes('勢力'))}
+// 紅藍王
+{const it=mk('Titan Greaves',85,[],2);ok(it,'chaos');assert(E.use(it,'echa').includes('先有'));ok(it,'e01');ok(it,'e11');assert.equal(E.domSide(it),-1);assert(E.use(it,'echa').includes('沒有支配'));ok(it,'e04');assert.equal(E.domSide(it),0);assert(it.el[0].t===4&&it.el[1].t===1);
+ const cnt=[0,0,0,0];for(let i=0;i<20000;i++){const s=it.m.filter(x=>!x.d.p);ok(it,'echa');assert.deepEqual(it.m.filter(x=>!x.d.p),s);cnt[E.count(it,1)]++}console.log('異能混沌 前綴條數',cnt.join());
+ for(let i=0;i<9;i++)E.use(it,'eexa');assert.equal(E.count(it,1),3);while(!E.use(it,'eann'));assert.equal(E.count(it,1),0);const full=E.count(it,0)>=3;assert.equal(craft(it,'Prefix Modifiers cannot be changed')||'',full?'後綴滿了':'');if(E.metaOf(it).P)assert(E.use(it,'echa').includes('鎖'));
+ let up=0,N=40000;for(let i=0;i<N;i++){const y=mk('Titan Greaves',85);y.el=[E.mkEld(ELD.find(m=>!m.s),5),E.mkEld(ELD.find(m=>m.s),3)];ok(y,'conf');if(y.el[0].t===6){up++;assert.equal(y.el[1].t,2)}else assert(y.el[0].t===4&&y.el[1].t===4)}console.log('衝突寶珠 5/3 升成 6/2',(up/N).toFixed(3),'(poewiki 約 0.28)');
+ const z=mk('Titan Greaves',85);ok(z,'e01');ok(z,'e11');ok(z,'conf');assert(z.el.filter(Boolean).length===1&&z.el.find(Boolean).t===2);assert(E.use(mk('Titan Greaves',85,['elder']),'e01').includes('勢力'));assert(E.use(z,'ex_elder'))}
+// 插槽
+{const it=mk('Astral Plate',85);const c={};for(let i=0;i<200000;i++){it.s={c:['w','w'],l:[true]};ok(it,'jew');c[it.s.c.length]=(c[it.s.c.length]||0)+1}console.log('工匠石(從2格)',c);it.s={c:'wwwwww'.split(''),l:Array(5).fill(false)};let six=0,four=0,N=600000;for(let i=0;i<N;i++){it.s.l=[0,0,0,0,0].map(Boolean);ok(it,'fus');const k=E.longest(it.s.l);if(k===6)six++;if(k>=4)four++}console.log('六連 1/',Math.round(N/six),'四連以上',(four/N).toFixed(3));
+ assert.equal(E.maxSock(mk('Astral Plate',30)),4);const y=mk('Astral Plate',10);ok(y,'ks6');ok(y,'kl6');assert.equal(E.longest(y.s.l),6);assert(E.use(y,'fus').includes('全部連線'));ok(y,'kc4');assert(y.s.c.filter(x=>x!=='w').length>=4);ok(y,'kw');assert(y.s.c.every(x=>x==='w'));ok(y,'chr');assert(y.s.c.some(x=>x!=='w'));
+ assert.deepEqual(E.costOf('kl6',y),[['鏈結石',1500]]);y.x={t:'none',imps:[]};assert.deepEqual(E.costOf('kl6',y),[['鏈結石',1500],['瓦爾寶珠',1500]]);assert.deepEqual(E.costOf('kw',y)[1],['瓦爾寶珠',1])}
+// 祭壇、瓦爾
+{const r={},v={};for(let i=0;i<40000;i++){const it=mk('Titan Greaves',85,[],2);ok(it,'chaos');assert(E.use(it,'altar').includes('先用'));ok(it,'vaal');v[it.x.t]=(v[it.x.t]||0)+1;const n=it.x.imps.length;ok(it,'altar');r[it.x.t2]=(r[it.x.t2]||0)+1;if(it.x.t2==='imp'){assert.equal(it.x.imps.length,n+1);if(n)assert(!it.x.imps[0].d.g.some(g=>it.x.imps[1].d.g.includes(g)))}assert(E.use(it,'altar'));if(it.x.gone)for(const id in E.orbs)assert(E.orbs[id].can(it))}console.log('瓦爾',v,'祭壇',r)}
+// 特殊化石、藥劑、同類重鑄
+{const f=n=>FOS.find(x=>x.e===n+' Fossil');E.sel.fos=[f('Glyphic')];const g=ESS.filter(e=>/Insanity|Horror|Delirium|Hysteria/.test(e.e)).map(e=>e.m.Boots);assert.equal(g.length,4);const c={};for(let i=0;i<4000;i++){const it=mk('Titan Greaves',85,[],2);ok(it,'fos');const x=it.m.find(x=>g.includes(x.d.k));assert(x);c[x.d.k]=(c[x.d.k]||0)+1}console.log('雕紋',c);
+ E.sel.fos=[f('Bloodstained'),f('Fractured')];let it=mk('Titan Greaves',85,[],2);ok(it,'fos');assert(it.x&&it.x.imps.length===1&&it.m.some(x=>x.fr));E.sel.fos=[f('Fractured')];assert(E.use(mk('Titan Greaves',85,['elder'],2),'fos').includes('勢力'));E.sel.fos=[f('Gilded')];it=mk('Titan Greaves',85,[],2);ok(it,'fos');assert(it.gi);
+ E.sel.fos=[f('Tangled')];let ge=0;for(let i=0;i<5000;i++){it=mk('Titan Greaves',85,[],2);ok(it,'fos');if(it.m.some(x=>g.includes(x.d.k)))ge++}console.log('糾結 精髓詞綴',ge/5000);
+ it=mk('Granite Flask',85);ok(it,'transmute');while(it.m.length<2)E.use(it,'aug')&&ok(it,'alt');assert(E.use(it,'regal').includes('藥劑'));assert(E.use(it,'vaal').includes('藥劑'));ok(it,'inst');assert(E.text(it.en));ok(it,'enk');const L=mk('Eternal Life Flask',85);assert(E.use(L,'inst').includes('功能'));console.log('藥劑',it.m.map(x=>E.text(x)),E.text(it.en),'功能型詞綴',E.pool({...it,m:[]}).out.length,'生命',E.pool({...L,r:1}).out.length);
+ const life=M.find(m=>m.y==='IncreasedLife'&&m.d==='item'),rate=id=>{let n=0;for(let i=0;i<6000;i++){const y=mk('Titan Greaves',85,[],2);y.m=[{d:life,v:E.roll(life),c:0}];ok(y,id);if(y.m.some(x=>x.d.s.includes('life')))n++}return n/6000};console.log('同類重鑄 有生命詞綴 更容易',rate('hl_more').toFixed(3),'混沌石',rate('chaos').toFixed(3),'更不容易',rate('hl_less').toFixed(3));
+ const art=J('art');for(const id in E.orbs){E.sel.ess=ESS[0];for(const[n]of E.costOf(id))assert(art.c[n],n)}for(const x of FOS)assert(art.c[x.n],x.n);for(const b of B)assert(art.b[b.e],b.e);for(const b of B.filter(b=>b.t!=='Cluster'))assert(/[\u4e00-\u9fff]/.test(b.n)||b.e==='Artillery Quiver',b.e)}
+console.log('v6 ok');
