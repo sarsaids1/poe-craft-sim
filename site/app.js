@@ -187,7 +187,7 @@ fits.forEach(l => {
   new MutationObserver(() => fit(l)).observe(l, { childList: true });
   l.nextElementSibling.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pageOf[l.id] = Math.max(0, (pageOf[l.id] || 0) + +b.dataset.d); fit(l); } });
 });
-{ const ro = new ResizeObserver(fitAll); document.querySelectorAll('.pane>.body').forEach(b => ro.observe(b)); document.fonts?.ready.then(fitAll); }
+{ const ro = new ResizeObserver(fitAll); document.querySelectorAll('.pane>.body').forEach(b => ro.observe(b)); document.fonts?.ready.then(fitAll); const rc = new ResizeObserver(() => it && fitCard()); rc.observe(document.querySelector('.mid')); rc.observe($('msg')); document.fonts?.ready.then(() => it && fitCard()); }
 // 功能裡面的小分頁
 function subTab(s, k) {
   s.querySelectorAll('button').forEach(b => { b.ariaPressed = b.dataset.p === k; });
@@ -311,6 +311,15 @@ function drawCard() {
   $('card').style.setProperty('--c', COLOR[it.r]);
   $('card').innerHTML = `<div class="name">${esc(b.n)}</div><div class="pic">${basePic(b, 156, 234)}</div>${it.s ? sockHtml(it.s) : ''}<div class="meta">${[RAR[it.r], `物品等級 ${it.l}`, ...it.inf.map(k => INF.find(i => i[0] === k)[1])].join('　')}<br>${b.s ? '' : `底材需求：等級 ${b.l}${req.length ? '、' + req.join('、') : ''}`}</div>${implicit() ? `<div class="imp">${esc(implicit())}</div>` : ''}${it.m.length ? `<ul>${line(1)}${line(0)}</ul>` : it.x ? '' : '<p class="none">沒有詞綴。用蛻變石或點金石開始。</p>'}${it.x ? `<p class="cor">${it.x.gone ? '已摧毀' : it.x.tw ? '已汙染兩次' : '已汙染'}<small>${vaalText()}</small></p>` : ''}`;
 }
+// 裝備卡不用捲軸：放不下時先縮圖片，再縮緊行距，最後才縮字
+function fitCard() {
+  const c = $('card'), set = (p, t, z) => { c.style.setProperty('--pz', p); c.classList.toggle('tight', t); c.style.setProperty('--z', z); };
+  const over = () => c.scrollHeight > c.clientHeight + 1;
+  set(1, false, 1); if (!over()) return;
+  for (let p = .9; p > .55; p -= .1) { set(p, false, 1); if (!over()) return; }
+  for (let p = .8; p > .25; p -= .1) { set(p, true, 1); if (!over()) return; }
+  for (let z = .97; z > .5; z -= .03) { set(.3, true, z); if (!over()) return; }
+}
 const orbBtn = ([k, o]) => {
   const why = o.can(it), n = st.spent[o.n];
   return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" data-tip="${esc(o.n)}" data-why="${esc(why)}">${ico(o.n, 44)}<span>${o.n}<small>${k.startsWith('ex_') ? '加上勢力' : o.d}</small></span>${n ? `<output>已用 ${n.toLocaleString()}</output>` : ''}</button>`;
@@ -381,7 +390,7 @@ function drawSide() {
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
-function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); save(); }
+function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); fitCard(); save(); }
 
 // ---------- 事件 ----------
 const on = (id, sel, fn) => $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (b) fn(b); });
