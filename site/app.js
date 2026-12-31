@@ -14,26 +14,30 @@ let BASES, MODS, BENCH, ESS, FOS, ART, COR, ELD, ENC, VEI, TIP, byKey, corKey, s
 const fresh = () => ({ b: st.base, l: st.ilvl, inf: st.inf, k: st.base.s ? st.base.s[st.k].t : undefined, r: 0, m: [], s: st.base.so ? { c: ['w'], l: [] } : undefined });
 // 固定詞綴：腐化 > 異能 > 底材原本的
 const impLines = en => {
-  const b = it.b, base = en ? b.j : b.i, x = it.x, l = [];
+  const b = it.b, base = E.showBase(it, en), x = it.x, l = [];
   if (b.s) l.push(clusterLines(en));
-  if (it.en) l.push(en ? E.text(it.en, 1).split('\n').map(q => '{enchant}' + q).join('\n') : '附魔：' + E.text(it.en));
+  if (it.en) l.push(en ? E.text(it.en, 1).split('\n').map(q => '{enchant}' + q).join('\n') : '附魔：' + E.text(it.en) + enNow());
   if (base && !it.el && (!x || !x.imps.length || x.kb)) l.push(base);
   if (it.el) it.el.forEach((y, s) => y && l.push(en ? E.text(y, 1).split('\n').map(q => (s ? '{eater}' : '{exarch}') + q).join('\n') : `${SIDE[s]}（${E.EN[y.t - 1]}）\n${E.text(y)}`));
-  if (x) x.imps.forEach(y => l.push(E.text(y, en)));
+  if (x) x.imps.forEach(y => l.push(E.show(it, y, en, 1)));
   if (it.gi) l.push(en ? 'Item sells for much more to vendors' : '商人收購價大幅提高');
   return l;
 };
+// 花園品質附魔：照目前品質算出的數值
+const enNow = () => { const o = it.en.d.k.startsWith('hen_') && E.orbs['he_' + it.en.d.k.slice(4)], q = it.q?.t === 'n' ? it.q.v : 0; return o && q >= o.per ? `（目前 ${o.u.replace('#', Math.floor(q / o.per))}）` : ''; };
+const qName = q => q.t === 'n' ? '品質' : `品質（${E.CATA.find(c => c[0] === q.t)[2].replace(/([^綴])$/, '$1詞綴')}）`;
 const implicit = en => impLines(en).join('\n');
 const clusterLines = (en) => { const b = it.b; const h = b.h[st.c], s = b.s[st.k]; return en ? h[2] + '\n' + s.e : h[1] + '\n' + s.z; };
 const clampCluster = () => { const s = st.base.s; if (!s) return; if (!(st.k < s.length)) st.k = 0; if (!(st.c < st.base.h.length)) st.c = st.base.h.length - 1; };
 const goalOf = m => ({ f: E.family(m), l: m.l, p: m.p, z: m.z });
 
 // ---------- 存檔（只存在這個瀏覽器） ----------
-const pack = () => ({ v: 1, e: st.base.e, ilvl: st.ilvl, inf: st.inf, k: st.k, c: st.c, ...packIt(it), spent: st.spent, goals: st.goals, all: st.all, how: $('how').value, ess: E.sel.ess?.e, et: $('esst').value, fos: E.sel.fos.map(f => f.e), x: packX(it.x), don: E.sel.don && { e: E.sel.don.b.e, l: E.sel.don.l, si: E.sel.don.si, ...packIt(E.sel.don) }, log: st.log.slice(0, 40), odds: { ...E.settings } });
-const packIt = i => ({ ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr, x.of]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]), im: i.im && i.im.length ? i.im.map(packIt) : undefined });
+const pack = () => ({ v: 1, e: st.base.e, ilvl: st.ilvl, inf: st.inf, k: st.k, c: st.c, ...packIt(it), spent: st.spent, goals: st.goals, all: st.all, how: $('how').value, ess: E.sel.ess?.e, et: $('esst').value, fos: E.sel.fos.map(f => f.e), x: packX(it.x), don: E.sel.don && { e: E.sel.don.b.e, l: E.sel.don.l, si: E.sel.don.si, ...packIt(E.sel.don) }, rec: E.sel.rec && { e: E.sel.rec.b.e, l: E.sel.rec.l, si: E.sel.rec.si, k: E.sel.rec.k, ...packIt(E.sel.rec) }, log: st.log.slice(0, 40), odds: { ...E.settings } });
+const packIt = i => ({ q: i.q, ii: i.inf, r: i.r, m: i.m.map(x => [x.d.k, x.v, x.c, x.fr, x.of]), s: i.s, gi: i.gi, en: i.en && [i.en.d.k, i.en.v], el: i.el && i.el.map(y => y && [y.m.k, y.t, y.v]), im: i.im && i.im.length ? i.im.map(packIt) : undefined });
 const extra = (s, b) => {
   const e = [...ENC, ...E.HEN].find(x => x.k === s.en?.[0]), el = (s.el || []).map(y => { const m = y && ELD.find(x => x.k === y[0]); return m ? { ...E.mkEld(m, y[1]), v: y[2] } : null; });
-  return { s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null, ...(s.im ? { im: s.im.map(y => { const z = extra(y, b); return { inf: y.ii || [], r: y.r, m: unpackM(y.m), gi: z.gi, en: z.en, el: z.el }; }) } : {}) };
+  const q = s.q && s.q.v > 0 && (s.q.t === 'n' || E.CATA.some(c => c[0] === s.q.t)) ? { t: s.q.t, v: Math.min(30, +s.q.v) } : undefined;
+  return { q, s: b.so ? s.s || { c: ['w'], l: [] } : undefined, gi: s.gi, en: e ? { d: e, v: s.en[1] } : undefined, el: el.some(Boolean) ? el : null, ...(s.im ? { im: s.im.map(y => { const z = extra(y, b); return { inf: y.ii || [], r: y.r, m: unpackM(y.m), gi: z.gi, en: z.en, el: z.el }; }) } : {}) };
 };
 const unpackM = m => (m || []).filter(x => byKey[x[0]]).map(x => ({ d: byKey[x[0]], v: x[1], c: x[2], fr: x[3] || undefined, ...(x[4] ? { of: x[4].filter(k => byKey[k]) } : {}) }));
 const packX = x => x && { ...x, imps: x.imps.map(y => [y.d.k, y.v]) };
@@ -47,6 +51,8 @@ function unpack(s) {
   Object.assign(E.settings, s.odds || {}); $('how').value = s.how || 'alt'; clampCluster();
   it = { ...fresh(), inf: s.ii || s.inf || [], r: s.r, m: unpackM(s.m), x: unpackX(s.x), ...extra(s, base) };
   const d = s.don, db = d && BASES.find(b => b.e === d.e);
+  const c = s.rec, cb = c && BASES.find(b => b.e === c.e);
+  E.sel.rec = cb ? { b: cb, l: c.l, inf: c.ii, si: c.si || [], k: c.k, r: c.r, m: unpackM(c.m), ...extra(c, cb) } : null;
   E.sel.don = db ? { b: db, l: d.l, inf: d.ii, si: d.si || [], r: d.r, m: unpackM(d.m), ...extra(d, db) } : null;
   return true;
 }
@@ -60,7 +66,7 @@ function sample() {
 // ---------- 動作 ----------
 const say = t => { $('msg').textContent = t; };
 const spend = (n, k = 1) => { st.spent[n] = (st.spent[n] || 0) + k; };
-const mark = () => { undo.push({ it: E.clone(it), don: E.sel.don, spent: { ...st.spent }, log: st.log.slice() }); if (undo.length > 100) undo.shift(); };
+const mark = () => { undo.push({ it: E.clone(it), don: E.sel.don, rec: E.sel.rec, set: [st.base, st.ilvl, st.inf], spent: { ...st.spent }, log: st.log.slice() }); if (undo.length > 100) undo.shift(); };
 const note = t => { st.log.unshift(t); st.log.length = Math.min(st.log.length, 60); };
 const reached = () => st.goals.length && E.done(it, st.goals, st.all);
 function orb(id) {
@@ -69,6 +75,10 @@ function orb(id) {
   mark();
   const cost = E.costOf(id, it), why = E.use(it, id);
   if (why) { undo.pop(); return say(`${o.n}：${why}`); }
+  if (o.ql) {
+    let k = 1; if (qAll && o.ql < 3) while (!E.use(it, id)) k++;
+    spend(o.n, k); note(`${o.n} ${k} 顆 → ${qName(it.q)} ${it.q.v}%`); say(`${qName(it.q)} +${it.q.v}%，用了 ${k} 顆${o.n}`); return draw();
+  }
   cost.forEach(([n, k]) => spend(n, k)); note(o.sk ? `${o.sk > 1 ? '工藝台：' : ''}${o.n} → ${it.s.c.length} 個插槽，最長 ${E.longest(it.s.l)} 連線` : it.x ? `${o.n} → ${vaalText()}` : `${o.n} → ${RAR[it.r]}，${it.m.length} 條詞綴`);
   say(it.x && !o.sk ? vaalText() : reached() ? '目標達成' : E.hidden(it) && o.ve ? '有 1 條隱匿詞綴，可以揭露了' : ''); draw();
 }
@@ -87,7 +97,7 @@ function swapDon() {
   if (why && !bare) return say(why);
   const mine = bare ? null : { ...E.clone(it), si: st.inf };
   st.base = d.b; st.type = d.b.t; st.ilvl = d.l; st.inf = d.si; clampCluster();
-  it = { b: d.b, l: d.l, inf: d.inf, r: d.r, m: d.m, s: d.s, gi: d.gi, el: d.el, en: d.en, im: d.im }; E.sel.don = mine; undo = []; say(mine ? '兩件對調了' : '拿回祭品了'); drawSetup(); draw();
+  it = { b: d.b, l: d.l, inf: d.inf, r: d.r, m: d.m, s: d.s, gi: d.gi, el: d.el, en: d.en, im: d.im, q: d.q }; E.sel.don = mine; undo = []; say(mine ? '兩件對調了' : '拿回祭品了'); drawSetup(); draw();
 }
 function drawDonor() {
   const d = E.sel.don, why = E.canDonate(it), l = d ? E.infMods(d) : [];
@@ -157,6 +167,57 @@ function drawVeil() {
 }
 function reveal() { if (running) return; mark(); const why = E.reveal(it); if (why) { undo.pop(); return say(why); } pageOf.velist = 0; note('揭露：抽出 3 個選項'); say('選 1 條詞綴'); draw(); }
 function unveil(k) { if (running) return; mark(); const why = E.unveil(it, k); if (why) { undo.pop(); return say(why); } note(`揭露：${byKey[k].z.replace(/\n/g, '、')}`); say(''); draw(); }
+// ---------- 品質和催化劑 ----------
+let qAll = true;
+function drawQual() {
+  const kind = E.qKind(it.b); $('qubox').hidden = !kind; if (!kind) return;
+  const g = E.qGain(it.l), a = Math.floor(g), f = g - a, tag = { a: '護甲、閃避、能量護盾', w: '物理傷害', f: '回復量或持續時間' }[kind];
+  $('quinfo').textContent = `${it.q ? `目前${qName(it.q)} ${it.q.v}%。` : '目前沒有品質。'}物品等級 ${it.l}，1 顆加 ${f > .001 ? `${a}%（${Math.round(100 - 100 * f)}%）或 ${a + 1}%（${Math.round(100 * f)}%）` : a + '%'}。${kind === 'j' ? '換另一種催化劑會從 0% 重新開始。' : `品質 20% 時${tag}多 20%${kind === 'f' ? '' : '，也會提高插槽有色的機率'}。`}`;
+  $('quorbs').innerHTML = Object.entries(E.orbs).filter(([k, o]) => o.ql && (kind === 'j' ? o.ql === 2 || k === 'qtc' : ({ a: ['qa', 'qta'], w: ['qw', 'qtw'], f: ['qf'] })[kind].includes(k))).map(orbBtn).join('');
+  $('quall').ariaPressed = qAll; $('quall').textContent = `一次加到 20%：${qAll ? '開' : '關'}`;
+}
+// ---------- 合成器 ----------
+// rc：m 模式（r 隨機、p 指定）、want 勾選的詞綴（物件）、base 想要的底材（-1 不限、0 放進去的、1 目前這件）、pct 指定模式的成功率
+let rc = { m: 'r', want: [], base: -1, pct: 25 }, recMemo = [];
+const recKeep = a => { const l = [...a.m, ...it.m]; rc.want = rc.want.filter(x => l.includes(x)); };
+const recPut = () => ({ ...E.clone(it), si: st.inf });
+const recLoad = d => { st.base = d.b; st.type = d.b.t; st.ilvl = d.l; st.inf = d.si || []; clampCluster(); it = { b: d.b, l: d.l, inf: d.inf, k: d.k, r: d.r, m: d.m, s: d.s, gi: d.gi, el: d.el, en: d.en, im: d.im, q: d.q }; };
+const recOdds = () => { const a = E.sel.rec; if (recMemo[0] !== a.m || recMemo[1] !== it.m || recMemo[2] !== a.b || recMemo[3] !== it.b || recMemo[4] !== it.inf || recMemo[5] !== it.x || recMemo[6] !== a.inf) recMemo = [a.m, it.m, a.b, it.b, it.inf, it.x, a.inf, E.recOdds(a, it)]; return recMemo[7]; };
+// 勾選的詞綴裡，同一類（兩件都有）只要留下其中一條就算
+const recHit = o => (rc.base < 0 || o.base === rc.base) && rc.want.every(x => o.m.some(y => rc.want.includes(y.x) && y.p === x.d.p && y.x.d.g.some(g => x.d.g.includes(g))));
+const pctText = q => { const n = 100 * q; return (n >= 10 ? n.toFixed(1) : n >= .1 ? n.toFixed(2) : n > 0 ? n.toFixed(3) : '0') + '%'; };
+function drawRec() {
+  const no = E.isJewel(it.b) || it.b.t === 'Flask'; $('recbox').hidden = no; if (no) return;
+  const a = E.sel.rec, why = a ? E.recPair(a, it) : E.recNo(it), p = rc.m === 'p';
+  $('recsub').hidden = $('recopt').hidden = $('recgo').hidden = $('recsum').hidden = !a;
+  $('rechint').textContent = !a ? '合成器把兩件同部位的裝備變成一件，前綴和後綴分開抽。先做好第一件放進來，再換底材做第二件。' : why ? `${why}。先把目前這件做好。` : p ? '勾選要留的詞綴，成功率填遊戲裡顯示的數字。失敗時兩件都會消失。' : '勾選想要的詞綴，下面會算出全部留下的機率。右邊是每條單獨留下的機率。';
+  const side = (d, z) => `<div class="rs"><span class="th">${basePic(d.b, 34, 34)}</span><span>${z}：${esc(d.b.n)}<small>物品等級 ${d.l}${d.inf.map(k => '　' + INF.find(i => i[0] === k)[1]).join('')}${d.q ? `　品質 ${d.q.v}%` : ''}</small></span></div>`;
+  $('recitems').innerHTML = a ? side(a, 'A') + side(it, 'B') : `<button id="rput" class="go${why ? ' off' : ''}" title="${esc(why)}">把目前這件放進合成器</button>`;
+  if (!a) { $('reclist').innerHTML = ''; return; }
+  recKeep(a);
+  const l = why ? [] : E.recMods(a, it), odds = why || p ? [] : recOdds(), pr = m => odds.reduce((s, o) => s + (o.m.some(y => y.x === m.x) ? o.q : 0), 0), pair = [a, it];
+  if (p && rc.base < 0) rc.base = 0;
+  $('recbase').innerHTML = (p ? [] : [[-1, '底材不限']]).concat([[0, '要 A 的底材'], [1, '要 B 的底材']]).map(([v, z]) => `<button data-v="${v}" aria-pressed="${rc.base === v}">${z}</button>`).join('');
+  $('recpl').hidden = !p; if (document.activeElement !== $('recpct')) $('recpct').value = rc.pct;
+  $('reclist').innerHTML = [1, 0].flatMap(s => l.map((m, i) => [m, i]).filter(([m]) => m.p === s).map(([m, i]) => {
+    const only = E.fits(m.x, pair[m.i], pair[1 - m.i]) ? '' : `　只能在 ${'AB'[m.i]} 的底材上`;
+    return `<button data-n="${i}" aria-pressed="${rc.want.includes(m.x)}"><span>${esc(E.show(pair[m.i], m.x)).replace(/\n/g, '、')}<small>${'AB'[m.i]}　${s ? '前綴' : '後綴'}${m.x.fr ? '　破裂' : ''}${m.x.c ? '　工藝' : ''}${m.ex ? '　獨佔' : ''}${only}</small></span><em>${p ? '' : pctText(pr(m))}</em></button>`;
+  })).join('');
+  const bad = why || (p ? E.recCheck(a, it, rc.base, rc.want) : ''), q = why || p ? 0 : odds.reduce((s, o) => s + (recHit(o) ? o.q : 0), 0);
+  $('recsum').innerHTML = why ? '' : p ? bad || `會留下勾選的 ${rc.want.length} 條，其他全部消失。` : rc.want.length || rc.base >= 0 ? `<b>${pctText(q)}</b> 符合勾選${q > 0 ? `，平均 ${(1 / q < 10 ? (1 / q).toFixed(1) : Math.round(1 / q).toLocaleString())} 次成功 1 次` : ''}` : '還沒勾選詞綴。';
+  $('recgo').className = 'go' + (bad ? ' off' : ''); $('recgo').title = bad; $('recgo').textContent = p ? '指定合成' : '隨機合成';
+}
+function recGo() {
+  const a = E.sel.rec; if (running || !a) return;
+  const p = rc.m === 'p', why = E.recPair(a, it) || (p ? E.recCheck(a, it, rc.base, rc.want) : ''); if (why) return say(why);
+  mark(); spend('合成器');
+  const want = rc.want.slice(), r = p ? { base: rc.base, it: E.recPick(a, it, rc.base, want, rc.pct) } : E.recRandom(a, it), src = [a, { ...it, si: st.inf }][r.base];
+  E.sel.rec = null;
+  if (!r.it) { it = fresh(); note('指定合成失敗，兩件都消失'); say('合成失敗，兩件都消失了。可以按復原。'); drawSetup(); return draw(); }
+  const hit = !p && want.length && recHit({ base: r.base, m: r.it.m.map(x => ({ x, p: x.d.p })) }), n = r.it.m.length;
+  recLoad({ ...r.it, si: src.si }); it.im = undefined;
+  note(`${p ? '指定' : '隨機'}合成 → ${'AB'[r.base]} 的底材，${n} 條詞綴`); say(`留下 ${'AB'[r.base]} 的底材和 ${n} 條詞綴${want.length && !p ? hit ? '，勾選的都有' : '，勾選的沒有全中' : ''}`); drawSetup(); draw();
+}
 // ---------- 藥劑附魔 ----------
 // 右邊的功能一次只開一頁；換底材後目前這頁不能用，就回到通貨
 const panes = [...document.querySelectorAll('.pane')];
@@ -194,6 +255,7 @@ function subTab(s, k) {
   s.parentElement.querySelectorAll('.part').forEach(x => { x.hidden = x.dataset.part !== k; });
   if (s.id === 'hsub') { hcat = k; pageOf.harvest = 0; if (it) drawOrbs(); }
   if (s.id === 'bsub') { bcat = k; pageOf.bench = 0; $('bq').value = ''; if (it) drawBench(); }
+  if (s.id === 'recsub') { rc.m = k; if (k === 'r') rc.base = -1; pageOf.reclist = 0; if (it) drawRec(); }
   if (s.id === 'besub') { becat = k; pageOf.beast = 0; if (it) drawBeast(); }
   if (s.id === 'psub') { pcat = +k; pageOf.elist = 0; $('eq').value = ''; if (it) drawEld(); }
   fitAll();
@@ -334,9 +396,9 @@ function tierOf(x) {
 }
 function drawCard() {
   const b = it.b, req = ['力量', '敏捷', '智慧'].map((n, i) => b.q[i] ? `${b.q[i]} ${n}` : '').filter(Boolean);
-  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.text(x))}</b><small>${x.fr ? '破裂 ' : ''}${infOf(x) ? `<u>${infOf(x)}</u> ` : ''}${tierOf(x)}</small></li>`).join('');
+  const line = p => it.m.filter(x => x.d.p === p).map((x, i) => `<li class="${x.c ? 'c' : ''}${x.fr ? ' fr' : ''}${!p && !i && E.count(it, 1) ? ' sp' : ''}"><small>${p ? '前綴' : '後綴'}</small><b>${esc(E.show(it, x))}</b><small>${x.fr ? '破裂 ' : ''}${infOf(x) ? `<u>${infOf(x)}</u> ` : ''}${tierOf(x)}</small></li>`).join('');
   $('card').style.setProperty('--c', COLOR[it.r]); $('card').classList.toggle('lab', it.m.some(x => x.fr || infOf(x)));
-  $('card').innerHTML = `<div class="name">${esc(b.n)}</div><div class="pic">${basePic(b, 156, 234)}</div>${it.s ? sockHtml(it.s) : ''}<div class="meta">${[RAR[it.r], `物品等級 ${it.l}`, ...it.inf.map(k => INF.find(i => i[0] === k)[1])].join('　')}<br>${b.s ? '' : `底材需求：等級 ${b.l}${req.length ? '、' + req.join('、') : ''}`}</div>${implicit() ? `<div class="imp">${esc(implicit())}</div>` : ''}${it.m.length ? `<ul>${line(1)}${line(0)}</ul>` : it.x ? '' : '<p class="none">沒有詞綴。用蛻變石或點金石開始。</p>'}${it.x ? `<p class="cor">${it.x.gone ? '已摧毀' : it.x.tw ? '已汙染兩次' : '已汙染'}<small>${vaalText()}</small></p>` : ''}`;
+  $('card').innerHTML = `<div class="name">${esc(b.n)}</div><div class="pic">${basePic(b, 156, 234)}</div>${it.s ? sockHtml(it.s) : ''}<div class="meta">${[RAR[it.r], `物品等級 ${it.l}`, ...it.inf.map(k => INF.find(i => i[0] === k)[1])].join('　')}<br>${b.s ? '' : `底材需求：等級 ${b.l}${req.length ? '、' + req.join('、') : ''}`}${it.q ? `<br><span class="ql">${qName(it.q)}：+${it.q.v}%</span>` : ''}</div>${implicit() ? `<div class="imp">${esc(implicit())}</div>` : ''}${it.m.length ? `<ul>${line(1)}${line(0)}</ul>` : it.x ? '' : '<p class="none">沒有詞綴。用蛻變石或點金石開始。</p>'}${it.x ? `<p class="cor">${it.x.gone ? '已摧毀' : it.x.tw ? '已汙染兩次' : '已汙染'}<small>${vaalText()}</small></p>` : ''}`;
 }
 // 裝備卡不用捲軸：放不下時先縮圖片，再縮緊行距，最後才縮字
 function fitCard() {
@@ -354,7 +416,7 @@ const orbBtn = ([k, o]) => {
 let hcat = 'h';
 function drawOrbs() {
   const all = Object.entries(E.orbs), inf = Object.keys(st.base.f).length;
-  $('orbs').innerHTML = all.filter(([, o]) => !o.x && !o.y && !o.o && !o.sk && !o.el && !o.fl && !o.ve).map(orbBtn).join('');
+  $('orbs').innerHTML = all.filter(([, o]) => !o.x && !o.y && !o.o && !o.sk && !o.el && !o.fl && !o.ve && !o.ql).map(orbBtn).join('');
   $('xbox').hidden = !inf; $('xorbs').innerHTML = inf ? all.filter(([, o]) => o.x).map(orbBtn).join('') : '';
   const hv = (z, f, lab) => { const l = all.filter(([, o]) => f(o)); return `<h3>${z}</h3>` + l.map(([k, o]) => { const why = o.can(it); return `<button data-o="${k}" class="${why ? 'off' : ''}" aria-disabled="${!!why}" title="${esc(why)}"><span>${lab(o)}</span><em>${costHtml(o.o)}</em></button>`; }).join(''); };
   const HV = { h: () => hv('重鑄，保證 1 條', o => o.h, o => o.h) + hv('重鑄，參考目前的詞綴類型', o => o.hl, o => o.hl) + (Object.keys(st.base.f).length ? hv('更換勢力', o => o.hi, o => o.hi) : ''), r: () => hv('換抗性', o => o.wk === 'r', o => o.w), d: () => hv('換傷害元素', o => o.wk === 'd', o => o.w), a: () => hv('加 1 條，再隨機移除另 1 條', o => o.a, o => o.a) };
@@ -436,11 +498,11 @@ function drawSide() {
   $('log').innerHTML = st.log.map(t => `<li>${esc(t)}</li>`).join('');
   $('undo').className = undo.length ? '' : 'off';
 }
-function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawBeast(); drawFlask(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); fitCard(); save(); }
+function draw() { drawCard(); drawOrbs(); drawDonor(); drawVaal(); drawSock(); drawEld(); drawVeil(); drawBeast(); drawFlask(); drawQual(); drawRec(); drawPanes(); drawCraft(); drawPool(); drawBench(); drawSide(); fitAll(); fitCard(); save(); }
 
 // ---------- 事件 ----------
 const on = (id, sel, fn) => $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (b) fn(b); });
-for (const box of ['orbs', 'xorbs', 'harvest', 'sorbs', 'sbench', 'eorbs', 'veorbs', 'florbs']) on(box, 'button', b => { const y = $(box).scrollTop; orb(b.dataset.o); $(box).scrollTop = y; $(box).querySelector(`[data-o=${b.dataset.o}]`)?.focus({ preventScroll: true }); });
+for (const box of ['orbs', 'xorbs', 'harvest', 'sorbs', 'sbench', 'eorbs', 'veorbs', 'florbs', 'quorbs']) on(box, 'button', b => { const y = $(box).scrollTop; orb(b.dataset.o); $(box).scrollTop = y; $(box).querySelector(`[data-o=${b.dataset.o}]`)?.focus({ preventScroll: true }); });
 $('skill').onchange = e => { if (running) return drawSetup(); st.k = +e.target.value; changed(); };
 $('nodes').onchange = e => { if (running) return drawSetup(); st.c = +e.target.value; draw(); };
 on('ess', 'button', b => { if (running) return; E.sel.ess = ESS[+b.dataset.e]; keepScroll('ess', drawCraft); save(); });
@@ -492,7 +554,7 @@ $('vNow').onclick = () => { view = 'now'; drawPool(); };
 const mode = all => { if (running) return; st.all = all; drawSetup(); save(); };
 $('mAll').onclick = () => mode(true); $('mAny').onclick = () => mode(false);
 $('how').onchange = save;
-$('undo').onclick = () => { if (running) return; const u = undo.pop(); if (!u) return say('沒有可以復原的步驟'); it = u.it; E.sel.don = u.don; st.spent = u.spent; st.log = u.log; say('已復原'); draw(); };
+$('undo').onclick = () => { if (running) return; const u = undo.pop(); if (!u) return say('沒有可以復原的步驟'); it = u.it; E.sel.don = u.don; E.sel.rec = u.rec; [st.base, st.ilvl, st.inf] = u.set; st.type = st.base.t; drawSetup(); st.spent = u.spent; st.log = u.log; say('已復原'); draw(); };
 $('fresh').onclick = () => { if (running) return; mark(); it = fresh(); note('換一件新的底材'); say(''); draw(); };
 $('uncraft').onclick = () => { if (running) return; if (it.x) return say('已汙染的物品不能再改'); if (!it.m.some(x => x.c)) return say('沒有工藝詞綴'); mark(); it.m = it.m.filter(x => !x.c); spend('重鑄石'); note('移除工藝詞綴'); say(''); draw(); };
 on('donor', 'button', b => {
@@ -518,6 +580,18 @@ $('vaalgo').onclick = () => orb('vaal'); $('vego').onclick = reveal; on('velist'
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
   document.addEventListener('pointerleave', hide); addEventListener('scroll', hide, { passive: true, capture: true }); addEventListener('blur', hide);
 }
+$('quall').onclick = () => { qAll = !qAll; drawQual(); };
+for (const box of ['recitems', 'recact']) on(box, 'button', b => {
+  if (running) return;
+  if (b.id === 'rput') { const why = E.recNo(it); if (why) return say(why); mark(); E.sel.rec = recPut(); rc.want = []; it = fresh(); note('放進合成器，換一件新的底材'); say('第一件放好了。現在做第二件。'); }
+  else if (b.id === 'rdrop') { mark(); E.sel.rec = null; note('丟掉合成器裡的那件'); say(''); }
+  else { const why = E.recNo(it), a = E.sel.rec; if (why && (it.r || it.x)) return say(why); mark(); const mine = why ? null : recPut(); recLoad(a); E.sel.rec = mine; if (rc.base >= 0) rc.base = 1 - rc.base; say(mine ? '兩件對調了' : '拿回放進去的那件'); drawSetup(); }
+  draw();
+});
+on('reclist', 'button', b => { const m = E.recMods(E.sel.rec, it)[+b.dataset.n]; rc.want = rc.want.includes(m.x) ? rc.want.filter(x => x !== m.x) : [...rc.want, m.x]; drawRec(); $('reclist').querySelector(`[data-n="${b.dataset.n}"]`)?.focus({ preventScroll: true }); });
+on('recbase', 'button', b => { rc.base = +b.dataset.v; drawRec(); $('recbase').querySelector(`[data-v="${rc.base}"]`)?.focus({ preventScroll: true }); });
+$('recpct').onchange = () => { rc.pct = Math.min(100, Math.max(0, +$('recpct').value || 0)); $('recpct').value = rc.pct; };
+$('recgo').onclick = recGo;
 $('altar').onclick = () => orb('altar'); $('slink').onclick = linkAll; $('ego').onclick = eldGo;
 on('flbench', 'button', b => enchant(+b.dataset.n));
 $('unench').onclick = () => { if (running) return; if (!it.en) return say('沒有附魔'); mark(); it.en = undefined; spend('重鑄石', 3); note('移除附魔'); say(''); draw(); };
@@ -534,8 +608,8 @@ for (const k of ['r4', 'r5', 'r6', 'magic2', 'j3', 'like', 'six', 'col']) $(k).o
 };
 const pobText = () => {
   const b = it.b, en = implicit(true), imp = en ? en.split('\n') : [];
-  return [`Rarity: ${['NORMAL', 'MAGIC', 'RARE'][it.r]}`, ...(it.r === 2 ? ['Craft Sim'] : []), b.e, ...it.inf.map(k => INF.find(i => i[0] === k)[2] + ' Item'), ...(it.el || []).map((y, s) => y && ['Searing Exarch Item', 'Eater of Worlds Item'][s]).filter(Boolean), `Item Level: ${it.l}`, ...(it.s ? ['Sockets: ' + it.s.c.map((c, i) => (i ? it.s.l[i - 1] ? '-' : ' ' : '') + c.toUpperCase()).join('')] : []), `Implicits: ${imp.length}`, ...imp,
-    ...[1, 0].flatMap(p => it.m.filter(x => x.d.p === p)).flatMap(x => E.text(x, 1).split('\n').map(l => (x.c ? '{crafted}' : x.fr ? '{fractured}' : '') + l)), ...(it.x ? ['Corrupted'] : [])].join('\n');
+  return [`Rarity: ${['NORMAL', 'MAGIC', 'RARE'][it.r]}`, ...(it.r === 2 ? ['Craft Sim'] : []), b.e, ...it.inf.map(k => INF.find(i => i[0] === k)[2] + ' Item'), ...(it.el || []).map((y, s) => y && ['Searing Exarch Item', 'Eater of Worlds Item'][s]).filter(Boolean), `Item Level: ${it.l}`, ...(it.q?.t === 'n' ? [`Quality: ${it.q.v}`] : []), ...(it.s ? ['Sockets: ' + it.s.c.map((c, i) => (i ? it.s.l[i - 1] ? '-' : ' ' : '') + c.toUpperCase()).join('')] : []), `Implicits: ${imp.length}`, ...imp,
+    ...[1, 0].flatMap(p => it.m.filter(x => x.d.p === p)).flatMap(x => E.show(it, x, 1).split('\n').map(l => (x.c ? '{crafted}' : x.fr ? '{fractured}' : '') + l)), ...(it.x ? ['Corrupted'] : [])].join('\n');
 };
 $('copy').onclick = async () => { if (it.x?.t === 'uniq' || it.x?.gone) return say('這件物品已經不在了，不能複製'); try { await navigator.clipboard.writeText(pobText()); say('已複製英文物品文字，到 PoB 的物品頁貼上'); } catch { say('瀏覽器不允許複製'); } };
 

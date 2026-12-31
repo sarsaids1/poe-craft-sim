@@ -8,7 +8,7 @@ const groups=it=>{const g=it.m.flatMap(x=>[...new Set(x.d.g)]);assert.equal(new 
  for(let i=0;i<30;i++){E.sel.ess=ESS[Math.floor(Math.random()*ESS.length)];E.sel.fos=FOS.filter(()=>Math.random()<.08).slice(0,4);const id=ids[Math.floor(Math.random()*ids.length)];if(id==='vaal'&&Math.random()<.8)continue;const fr=it.m.find(x=>x.fr),x0=it.x,lk=E.metaOf(it),old=it.m.slice();const why=E.use(it,id);if(!why){n++;used[id]=(used[id]||0)+1;
   if(fr){frN++;if(!it.x||it.x.t!=='uniq')assert(it.m.includes(fr),'fr '+id);assert.equal(it.m.filter(x=>x.fr).length,1)}
   if(lk.P&&id!=='divine')old.filter(x=>x.d.p&&!(id==='frac')).forEach(x=>assert(it.m.some(y=>y.d===x.d),'P '+id));if(lk.S&&id!=='divine')old.filter(x=>!x.d.p).forEach(x=>assert(it.m.some(y=>y.d===x.d),'S '+id));
-  if(x0)assert(id==='altar'||E.orbs[id].sk===2,id);if(b.t==='Flask')assert(it.r<2&&!it.x);assert(E.costOf(id,it).every(c=>c[1]>0))}
+  if(x0)assert(id==='altar'||E.orbs[id].sk===2||E.orbs[id].ql===3,id);if(b.t==='Flask')assert(it.r<2&&!it.x);assert(E.costOf(id,it).every(c=>c[1]>0))}
   if(bs.length&&Math.random()<.4)E.craft(it,bs[Math.floor(Math.random()*bs.length)]);
   if(it.r)assert(E.count(it,1)<=E.cap(it)&&E.count(it,0)<=E.cap(it),id);groups(it);
   if(it.s){assert(it.s.l.length===it.s.c.length-1&&it.s.c.length<=b.so)}if(it.el){assert(!it.inf.length);it.el.forEach((y,s)=>y&&assert(y.m.s===s&&y.t>=1&&y.t<=6&&!/\(-?\d[\d.]*-/.test(E.text(y))))}}}

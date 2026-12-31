@@ -104,6 +104,9 @@ for f in glob.glob(PB+'Bases/*.lua'):
         rq=dict(re.findall(r'(\w+) = (\d+)',req))
         so=re.search(r'socketLimit = (\d)',body)
         bases.append(dict(so=int(so[1]) if so else 0,v=r['visual_identity']['dds_file'],n=zh,e=n,t=ty,d=r['domain'],c=r['item_class'],g=r['tags'],f={k:v for k,v in inf.items() if k not in('cleansing','tangle')},i=tr(im[1].replace('\\n','\n')) if im else '',j=clean(im[1].replace('\\n','\n')) if im else '',l=int(rq.get('level',1)),q=[int(rq.get(a,0)) for a in('str','dex','int')]))
+        if im and ty in('Ring','Amulet','Belt'):   # tags per implicit line, catalysts need them
+            tg=[mods[i]['implicit_tags'] for i in r['implicits'] if i in mods];nl0=im[1].count('\\n')+1
+            bases[-1]['im']=tg if len(tg)==nl0 else [sorted({t for x in tg for t in x})]*nl0
 # --- flasks
 FN=dict(life='恢復 %s 生命',mana='恢復 %s 魔力')
 for n,body in re.findall(r'(?s)itemBases\["([^"]+)"\] = \{\n(.*?)\n\}',open(PB+'Bases/flask.lua',encoding='utf8').read()):
@@ -220,7 +223,7 @@ print('ess',len(ess),'fossils',len(fos),[(f['n'],f['d']) for f in fos]);print('f
 BT={t for b in bases for t in b['g']};cor=[]
 for k,m in mods.items():
     if m['generation_type']!='corrupted' or m['domain'] not in('item','jewel','abyss_jewel') or not any(w['weight']>0 and w['tag'] in BT for w in m['spawn_weights']):continue
-    cor.append(dict(k=k,d=m['domain'],l=m['required_level'],g=m['groups'],w=[[w['tag'],w['weight']] for w in m['spawn_weights']],z=tr(m['text']),e=clean(m['text'])))
+    cor.append(dict(k=k,d=m['domain'],l=m['required_level'],g=m['groups'],s=m['implicit_tags'],w=[[w['tag'],w['weight']] for w in m['spawn_weights']],z=tr(m['text']),e=clean(m['text'])))
 # --- eldritch implicits: 6 tiers per mod, 1 = 低階 ... 6; wording (Presence) from PoB
 PT={k:'\n'.join(re.findall(r'"((?:[^"\\\\]|\\\\.)*)"',b)) for k,b in re.findall(r'\["([^"]+)"\] = \{ type = "[^"]+", affix = "", (.*?), statOrder',open(PB+'ModEldritch.lua',encoding='utf8').read())}
 PRE=[('While a Unique Enemy is in your Presence, ','在傳奇頭目面前時，'),('While a Pinnacle Atlas Boss is in your Presence, ','在巔峰輿圖頭目面前時，')]

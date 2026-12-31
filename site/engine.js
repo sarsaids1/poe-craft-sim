@@ -11,7 +11,7 @@ const Engine = (() => {
   const isInf = m => !!m.v;
   let MODS = [], BY = {}, FMODS = [], COR = [], ELD = [], ENC = [], GLY = [], VEIL = [], METAS = [];
   // 目前選的精髓、化石（介面設定），fx 是這次重鑄的權重規則
-  const sel = { ess: null, fos: [], don: null };
+  const sel = { ess: null, fos: [], don: null, rec: null };
   let fx = null, tilt = false;
   const init = (mods, x = {}) => { COR = x.cor || []; ELD = x.eld || []; ENC = x.enc || []; VEIL = x.veil || []; METAS = (x.bench || []).filter(m => /cannot be changed|3 Crafted|Cannot roll/.test(m.e)); GLY = (x.ess || []).filter(e => /Insanity|Horror|Delirium|Hysteria/.test(e.e)); MODS = mods.filter(m => !m.o); FMODS = mods.filter(m => m.o === 1); BY = Object.fromEntries([...mods, ...VEIL, ...HID, ...BEAST].map(m => [m.k, m])); memo.clear(); };
   // 野獸祝福：獸獵工藝直接加的後綴，自然洗不出來；是一般詞綴，不算工藝詞綴。3.30 起配方不再需要黃獸，只算指定的紅獸
@@ -323,7 +323,8 @@ const Engine = (() => {
   }
   const rollLinks = n => { const p = k => k > n ? 0 : k === 6 ? 1 / Math.max(1, settings.six) : LINK[k - 1], r = rnd(); let k = n; while (k > 1 && r >= p(k)) k--; return linkOf(n, k); };
   const hue = it => 'rgb'[pickW(it.b.q.map(q => q + 10))];
-  const rollHue = it => rnd() * 100 < settings.col ? hue(it) : 'w';
+  // 品質會提高有色機率：乘上 1 + 品質%（3.29 公告、poewiki）
+  const rollHue = it => rnd() * 100 < settings.col * (1 + (plainQ(it) ? Math.min(30, it.q.v) : 0) / 100) ? hue(it) : 'w';
   const grow = (it, n) => Array.from({ length: n }, (_, i) => it.s.c[i] || 'w');
   const noSock = it => !it.b.so || !it.s ? '這個部位沒有插槽' : '';
   const colored = (it, n) => { const at = new Set(shuffled(it.s.c.map((_, i) => i)).slice(0, n)); return { ...it.s, c: it.s.c.map((_, i) => at.has(i) ? hue(it) : rollHue(it)) }; };
@@ -497,11 +498,121 @@ const Engine = (() => {
     ['ele', 'w', P, 5000, 2, '每 2% 品質增加 1% 元素傷害', 'Grants 1% increased Elemental Damage per 2% Quality', '增加 #% 元素傷害'],
   ]) {
     const d = { k: 'hen_' + k, z: NOQ[s][0] + '\n' + z, e: NOQ[s][1] + '\n' + e }; HEN.push(d);
-    orbs['he_' + k] = { n: '花園附魔：' + z, he: z, hs: s, q20: u.replace('#', Math.floor(20 / per)), d: NOQ[s][0], o: [[c, n]],
+    orbs['he_' + k] = { n: '花園附魔：' + z, he: z, per, u, hs: s, q20: u.replace('#', Math.floor(20 / per)), d: NOQ[s][0], o: [[c, n]],
       can: it => s === 'a' ? it.b.t === 'Body Armour' ? '' : '只能用在胸甲' : !isWeapon(it.b) ? '只能用在武器' : k === 'range' && ['Bow', 'Wand'].includes(it.b.t) ? '只能用在近戰武器' : '',
       go: it => { it.en = { d, v: roll(d) }; } };
   }
-  // 藥劑沒有稀有階級；汙染後只剩工藝台的插槽類和腐化祭壇能用
+  // ---------- 品質和催化劑 ----------
+  // it.q = { t 種類（n 一般，或催化劑代號）, v 百分比 }
+  const qKind = b => b.t in ARMOUR_TAG || b.t === 'Shield' ? 'a' : b.t === 'Flask' ? 'f' : ['Ring', 'Amulet', 'Belt'].includes(b.t) ? 'j' : isWeapon(b) ? 'w' : '';
+  const plainQ = it => !!it.q && it.q.t === 'n';
+  // 一次加多少只看物品等級：30·e^(-等級/30) - 0.3，最少 1、最多 20，小數部分是多加 1% 的機率（poewiki）
+  const qGain = l => Math.max(1, Math.min(30 * Math.exp(-l / 30) - .3, 20));
+  const qRoll = l => { const f = qGain(l), n = Math.floor(f); return n + (rnd() < f - n ? 1 : 0); };
+  // 催化劑：[代號, 名稱, 增強的詞綴, 對應標籤]；左旋、右旋看前後綴
+  const CATA = [['turbulent', '洶湧的催化劑', '元素傷害', ['elemental_damage']], ['imbued', '充能的催化劑', '法術', ['caster']], ['abrasive', '研磨的催化劑', '攻擊', ['attack']], ['tempering', '冶鍊的催化劑', '防禦', ['defences']], ['fertile', '富饒的催化劑', '生命和魔力', ['resource', 'life', 'mana']], ['prismatic', '多稜的催化劑', '抗性', ['resistance']], ['intrinsic', '本質的催化劑', '能力值', ['attribute']], ['noxious', '毒性催化劑', '物理和混沌傷害', ['physical_damage', 'chaos_damage']], ['accelerating', '加速催化劑', '速度', ['speed']], ['unstable', '易變催化劑', '暴擊', ['critical']], ['sinistral', '左旋催化劑', '前綴', 1], ['dextral', '右旋催化劑', '後綴', 0]];
+  const qAdd = (it, t) => { const old = it.q && it.q.t === t ? it.q.v : 0; it.q = { t, v: Math.max(old, Math.min(20, old + qRoll(it.l))) }; };
+  const qFull = (it, t) => it.q && it.q.t === t && it.q.v >= 20 ? '品質已經 20%' : '';
+  for (const [k, n, kind, z] of [['qw', '磨刀石', 'w', '武器'], ['qa', '護甲片', 'a', '護甲'], ['qf', '玻璃彈珠', 'f', '藥劑']]) orbs[k] = { n, d: `${z}加品質`, ql: 1, can: it => qKind(it.b) !== kind ? `只能用在${z}` : qFull(it, 'n'), go: it => qAdd(it, 'n') };
+  for (const [k, n, z] of CATA) orbs['c_' + k] = { n, d: `增強${z.replace(/([^綴])$/, '$1詞綴')}`, ql: 2, can: it => qKind(it.b) !== 'j' ? '只能用在戒指、項鍊、腰帶' : qFull(it, k), go: it => qAdd(it, k) };
+  // 玷污系列：已汙染的物品才能用，官方只寫隨機、最高 20%，這裡 1～20 機率平均
+  const qAny = () => 1 + Math.floor(rnd() * 20), dirty = it => it.x ? '' : '只能用在已汙染的物品';
+  for (const [k, n, kind, z] of [['tw', '玷污的磨刀石', 'w', '武器'], ['ta', '玷污的護甲片', 'a', '護甲']]) orbs['q' + k] = { n, d: `隨機重骰已汙染${z}的品質`, ql: 3, can: it => qKind(it.b) !== kind ? `只能用在已汙染的${z}` : dirty(it), go: it => { it.q = { t: 'n', v: qAny() }; } };
+  orbs.qtc = { n: '玷汙催化劑', d: '隨機品質種類和數量', ql: 3, can: it => qKind(it.b) !== 'j' ? '只能用在已汙染的戒指、項鍊、腰帶' : dirty(it), go: it => { it.q = { t: CATA[Math.floor(rnd() * 10)][0], v: qAny() }; } };
+  // 這條詞綴的倍率。side：1 前綴、0 後綴、undefined 固定詞綴（左旋、右旋不管固定詞綴）
+  const qMul = (it, tags, side) => { const c = it.q && CATA.find(c => c[0] === it.q.t); return c && (Array.isArray(c[3]) ? c[3].some(t => (tags || []).includes(t)) : c[3] === side) ? 1 + it.q.v / 100 : 1; };
+  // 放大後無條件捨去；每秒回復類以 0.1、偷取以 0.01 為單位（數值在遊戲裡是用更小的單位存）
+  const unit = l => /^Regenerate|Leech/.test(l) ? /Leech/.test(l) ? 2 : 1 : 0;
+  const scaleN = (s, k, dp) => String(s).replace(/\d+(\.\d+)?/, n => { const d = Math.max(dp, n.includes('.') ? 2 : 0), p = 10 ** d; return String(Math.floor(+n * k * p + 1e-6) / p); });
+  // 沒有數值範圍的行只放大第一個數字，技能等級不放大
+  function scaled(e, z, k) {
+    const el = e.split('\n'), zl = z.split('\n');
+    el.forEach((l, i) => {
+      if (l.match(RANGE) || /Level \d|cannot be changed/.test(l)) return;
+      const n = l.match(/\d+(\.\d+)?/); if (!n) return;
+      const v = scaleN(n[0], k, unit(l)); el[i] = l.replace(n[0], v);
+      if (zl.length === el.length) zl[i] = zl[i].replace(new RegExp(`(^|[^\\d.])${n[0].replace('.', '\\.')}(?![\\d.]*\\d)`), `$1${v}`);
+    });
+    return [el.join('\n'), zl.join('\n')];
+  }
+  // 物品上顯示的文字：算進催化劑品質
+  function show(it, x, en, imp) {
+    const k = qMul(it, x.d.s, imp ? undefined : x.d.p); if (k === 1) return text(x, en);
+    const [e, z] = scaled(x.d.e, x.d.z, k), dp = x.d.e.split('\n').flatMap(l => (l.match(RANGE) || []).map(() => unit(l)));
+    return text({ d: { e, z }, v: x.v.map((v, i) => scaleN(v, k, dp[i] || 0)) }, en);
+  }
+  // 底材固定詞綴沒有骰數值，直接放大範圍的兩端
+  function showBase(it, en) {
+    const b = it.b, el = b.j.split('\n'), zl = b.i.split('\n'); if (!b.im || !it.q) return en ? b.j : b.i;
+    el.forEach((l, i) => {
+      const k = qMul(it, b.im[i]); if (k === 1) return;
+      const big = s => s.replace(RANGE, r => r.replace(/\d+(\.\d+)?/g, n => scaleN(n, k, unit(l)))), [e, z] = scaled(l, zl[i] ?? '', k);
+      el[i] = big(e); if (zl.length === el.length) zl[i] = big(z);
+    });
+    return (en ? el : zl).join('\n');
+  }
+
+  // ---------- 合成器（重組裝置） ----------
+  // 一側總共 n 條時留下 0～3 條的機率。1～3 條是 3.30 的玩家實測（每種約 300 次），4 條以上官方說沒變，沿用 poewiki 的表
+  const KEEP = [[1, 0, 0, 0], [.53, .47, 0, 0], [.15, .81, .04, 0], [0, .51, .43, .06], [0, .1, .6, .3], [0, 0, .43, .57], [0, 0, .3, .7]];
+  const recNo = it => isJewel(it.b) ? '珠寶不能用合成器' : it.b.t === 'Flask' ? '藥劑先不開放' : it.x ? '已汙染的物品不能用合成器' : !it.r ? '普通物品不能用合成器' : !it.m.length ? '物品上沒有詞綴' : '';
+  const recPair = (a, b) => recNo(b) || (a.b.c !== b.b.c ? '兩件要同一種部位' : '');
+  // 獨佔詞綴：成品最多 1 條。工藝詞綴大多是獨佔，生命、能力值、抗性、「鎖 1／2 條」、戰吼不能增助除外
+  const solo = x => x.c ? !(!x.d.s.includes('unveiled_mod') && (x.d.y === 'IncreasedLife' || x.d.s.includes('attribute') || x.d.s.includes('resistance')) || /^\d (Pre|Suf)fix Modifiers? cannot be changed$|^Warcries cannot Exert/.test(x.d.e)) : !!(x.d.hid || x.d.vl || x.d.bst || x.d.u || x.d.o);
+  const poolAt = it => cands({ ...it, l: 100 }).list;
+  // 這條詞綴能不能出現在選到的底材上（不看物品等級）
+  const fits = (x, own, base) => {
+    if (x.fr && own !== base) return false;
+    if (own.b === base.b && own.inf.join() === base.inf.join()) return true;
+    if (x.d.u) return base.inf.some(i => MODS.some(m => m.n && m.n[base.b.f[i]] === x.d.k));
+    return !!(x.c || x.d.hid || x.d.vl || x.d.bst || x.d.o) || poolAt(base).some(c => c.m === x.d && (c.w > 0 || c.dyn));
+  };
+  const recMods = (a, b) => [a, b].flatMap((own, i) => own.m.map(x => ({ x, i, p: x.d.p, ex: solo(x), w: !solo(x) && (poolAt(own).find(c => c.m === x.d) || {}).w || 1000 })));
+  // 從一側抽 n 條：依權重、不重複、同群組只留 1 條、獨佔最多 1 條。回傳 [選到的, 機率]
+  function draws(l, n, had) {
+    let now = new Map([['', [[], 1]]]);
+    for (let s = 0; s < n; s++) {
+      const next = new Map();
+      for (const [set, q] of now.values()) {
+        const on = [...had, ...set], can = l.filter(m => !set.includes(m) && !(m.ex && on.some(o => o.ex)) && !on.some(o => o.x.d.g.some(g => m.x.d.g.includes(g))));
+        const put = (z, r) => { const k = l.map((m, i) => z.includes(m) ? i : '').join(), o = next.get(k); if (o) o[1] += r; else next.set(k, [z, r]); };
+        if (!can.length) { put(set, q); continue; }
+        const t = can.reduce((h, m) => h + m.w, 0); for (const m of can) put([...set, m], q * m.w / t);
+      }
+      now = next;
+    }
+    return [...now.values()];
+  }
+  // 隨機合成的所有結果：[{ base 0 或 1, m 留下的詞綴, q 機率 }]
+  function recOdds(a, b) {
+    const all = recMods(a, b), out = [], it = [a, b];
+    for (const base of [0, 1]) {
+      const l = all.filter(m => fits(m.x, it[m.i], it[base])), side = p => l.filter(m => m.p === p), P = side(1), S = side(0);
+      // 一件只有 1 前綴、另一件只有 1 後綴：三種結果各 1/3
+      if (P.length === 1 && S.length === 1 && P[0].i !== S[0].i && all.length === 2 && !(P[0].ex && S[0].ex)) { for (const m of [P, S, [...P, ...S]]) out.push({ base, m, q: 1 / 6 }); continue; }
+      const num = z => Math.min(6, z.filter(m => !m.ex).length + (z.some(m => m.ex) ? 1 : 0));
+      for (const [f, g] of [[P, S], [S, P]]) KEEP[num(f)].forEach((q1, n1) => { if (q1) for (const [s1, r1] of draws(f, n1, [])) KEEP[num(g)].forEach((q2, n2) => { if (q2) for (const [s2, r2] of draws(g, n2, s1)) out.push({ base, m: [...s1, ...s2], q: q1 * r1 * q2 * r2 / 4 }); }); });
+    }
+    return out;
+  }
+  // 成品：底材、勢力、固定詞綴、品質、附魔、插槽跟著選到的底材，詞綴保留階級和數值
+  const recMake = (it, l) => {
+    const m = l.map(y => y.x), n = p => m.filter(x => x.d.p === p).length;
+    return { ...it, im: undefined, m, r: !m.length ? 0 : n(1) > 1 || n(0) > 1 ? 2 : 1 };
+  };
+  function recRandom(a, b) { const o = recOdds(a, b), z = o[pickW(o.map(x => x.q))]; return { base: z.base, it: recMake([a, b][z.base], z.m) }; }
+  // 指定詞綴：成功率由遊戲顯示，公式沒有公布，所以由使用者填。失敗時兩件都沒了
+  function recCheck(a, b, base, want) {
+    const l = recMods(a, b).filter(m => want.includes(m.x)), it = [a, b];
+    if (!l.length) return '先勾選要留的詞綴';
+    if (l.some(m => m.ex)) return '獨佔詞綴不能指定';
+    if (l.some(m => !fits(m.x, it[m.i], it[base]))) return '有詞綴不能出現在選的底材上';
+    for (const p of [1, 0]) if (l.filter(m => m.p === p).length > 3) return `${p ? '前綴' : '後綴'}最多 3 條`;
+    return l.some((m, i) => l.some((o, j) => j > i && o.x.d.g.some(g => m.x.d.g.includes(g)))) ? '有兩條是同一類詞綴' : '';
+  }
+  const recPick = (a, b, base, want, pct) => rnd() * 100 < pct ? recMake([a, b][base], recMods(a, b).filter(m => want.includes(m.x))) : null;
+
+  // 藥劑沒有稀有階級；汙染後只剩工藝台的插槽類、腐化祭壇和玷污品質通貨能用
   // 野獸工藝。兩種對調：先加再移除，加的詞綴看野獸等級、不看物品等級；移除側全鎖時只加不減（poewiki）
   const swapAt = it => ({ ...it, l: Math.max(1, +settings.beast || 83) });
   for (const [k, n, b, p] of [['lynx', '增加 1 個後綴，隨機移除 1 個前綴', '費爾羅山貓幻獸', 0], ['wolf', '增加 1 個前綴，隨機移除 1 個後綴', '費爾羅惡狼幻獸', 1]]) {
@@ -524,12 +635,12 @@ const Engine = (() => {
   const IMPRINT = [['奎爾珊鳴蛙', 1]];
   const noImp = it => it.x ? (it.x.gone ? '物品已經被摧毀' : '已汙染的物品不能用拓印') : it.m.some(x => x.fr) ? '有破裂詞綴的物品不能用拓印' : '';
   const canImprint = it => noImp(it) || (it.r === 1 ? '' : '只能拓印魔法物品');
-  const snap = i => ({ inf: i.inf.slice(), r: i.r, m: i.m.map(x => ({ ...x })), gi: i.gi, en: i.en, el: i.el });
+  const snap = i => ({ q: i.q, inf: i.inf.slice(), r: i.r, m: i.m.map(x => ({ ...x })), gi: i.gi, en: i.en, el: i.el });
   const imprint = it => { const why = canImprint(it); if (!why) it.im = [...(it.im || []), snap(it)]; return why; };
   const restore = (it, i) => { const why = noImp(it) || (it.im && it.im[i] ? '' : '沒有這個拓印'); if (!why) { Object.assign(it, snap(it.im[i])); it.im = it.im.filter((_, j) => j !== i); } return why; };
   for (const [k, o] of Object.entries(orbs)) {
     const c = o.can;
-    o.can = it => it.x && it.x.gone ? '物品已經被摧毀' : it.x && !o.al && o.sk !== 2 ? '已汙染的物品不能再改' : it.b.t === 'Flask' && (k === 'regal' || k === 'alch') ? '藥劑沒有稀有階級' : c(it);
+    o.can = it => it.x && it.x.gone ? '物品已經被摧毀' : it.x && !o.al && o.sk !== 2 && o.ql !== 3 ? '已汙染的物品不能再改' : it.b.t === 'Flask' && (k === 'regal' || k === 'alch') ? '藥劑沒有稀有階級' : c(it);
   }
   // 化石底下的詞綴池，給畫面顯示機率用
   const fossilPool = it => { fx = fossilFx(sel.fos); const r = pool({ ...it, r: 2, m: [] }); fx = null; return r; };
@@ -592,6 +703,6 @@ const Engine = (() => {
     for (const p of [1, 0]) if (ts.filter(t => t.p === p).length > lim) return `${how === 'alt' ? '魔法' : '稀有'}物品最多 ${lim} 條${p ? '前綴' : '後綴'}，目標太多了`;
     return '';
   }
-  return { metas, IMPRINT, canImprint, noImp, imprint, restore, BEAST, canBeast, beast, swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
+  return { CATA, qKind, qGain, show, showBase, scaleN, recNo, recPair, solo, fits, recMods, recOdds, recRandom, recCheck, recPick, metas, IMPRINT, canImprint, noImp, imprint, restore, BEAST, canBeast, beast, swapOut, craftCost, HID, hidden, reveal, unveil, taken, veilOdds, veilPool, topTiers, init, sel, infMods, canDonate, vaalPool, eldPool, domSide, conflictUp, mkEld, maxSock, longest, canEnch, HEN, isWeapon, EN, ELD: () => ELD, essMod, fossilPool, cands, costOf, isInf, nextOf, domPairs, settings, orbs, candidates, pool, use, craft, canCraft, clone, text, roll, family, metaOf, cap, count, open, hit, done, autoStep, impossible, isJewel, seed: f => { rnd = f; } };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

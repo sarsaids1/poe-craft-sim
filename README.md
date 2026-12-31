@@ -35,7 +35,7 @@ python -m http.server 8000
 | `gen.py` | 從遊戲資料產生 `site/*.json` |
 | `img.py` | 下載物品圖並拼成圖集 |
 | `tips.py` | 產生通貨的官方說明 `site/tip.json` |
-| `test.js`、`test6.js` | 規則測試，用 `node test.js` 執行 |
+| `test.js`、`test6.js`、`test7.js` | 規則測試，用 `node test.js` 執行 |
 | `ui2.js` | 畫面測試，需要 Windows 版 Edge |
 
 `gen.py` 和 `img.py` 需要另外下載的 RePoE 和市集資料，這裡沒有附。PoeCharm 的位置用環境變數 `POECHARM` 設定，預設是家目錄下的 `PoeCharm2`。

@@ -65,6 +65,6 @@ console.log('random play ok',Object.values(ops).reduce((a,b)=>a+b),'never used:'
 {const byT={},co=Object.fromEntries(COR.map(m=>[m.k,m]));let six=0,less=0;for(let i=0;i<60000;i++){const b=B[i%B.length],it={b,l:84,inf:Object.keys(b.f).slice(0,i%3),r:0,m:[],k:b.s&&b.s[0].t};if(b.t==='Flask')continue;if(b.so)it.s={c:['w'],l:[]};E.use(it,'alch');const lk=i%2&&!E.isJewel(b)&&craft(it,'Suffix Modifiers cannot be changed')==='',keep=lk?it.m.filter(x=>!x.d.p):[],old=it.m.slice();
   assert.equal(E.use(it,'vaal'),'');byT[it.x.t]=(byT[it.x.t]||0)+1;keep.forEach(x=>assert(it.m.includes(x)));if(it.x.t==='rare'&&!E.isJewel(b)){it.m.length===6?six++:less++}if(it.x.t==='none'||it.x.t==='imp'||it.x.t==='sock')assert.deepEqual(it.m,old);if(it.x.t==='uniq')assert(b.d==='jewel');
   if(it.x.t==='imp'){assert(it.x.imps[0].d.l<=84);assert(!/\(-?\d[\d.]*-/.test(E.text(it.x.imps[0])))}
-  for(const id in E.orbs)if(id!=='altar'&&E.orbs[id].sk!==2)assert(E.orbs[id].can(it).includes('汙染'),id);assert(E.canDonate(it).includes('汙染'))}
+  for(const id in E.orbs)if(id!=='altar'&&E.orbs[id].sk!==2&&E.orbs[id].ql!==3)assert(E.orbs[id].can(it).includes('汙染'),id);assert(E.canDonate(it).includes('汙染'))}
  const none=B.filter(b=>b.t!=='Flask'&&!E.vaalPool({b,l:84}).total).map(b=>b.e);console.log('vaal',byT,'六條',six,'不足六條',less,'沒有腐化詞綴的底材',none.length,none.slice(0,5));
  const cj=mk('Cobalt Jewel',84,[],2);console.log('cobalt',E.pool(cj).out.length,'minion',E.pool(cj).out.filter(x=>/Minion/.test(x[0].e)).length,'corrupt',E.vaalPool(cj).out.length)}
